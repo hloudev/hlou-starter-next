@@ -10,6 +10,7 @@ import { DatePickerClient } from '../blocks/datePicker/DatePickerClient';
 import { FormClient } from '../blocks/form/FormClient';
 import { LightboxClient } from '../blocks/gallery/LightboxClient';
 import { MenuClient } from '../blocks/header/MenuClient';
+import { JourneysClient } from '../blocks/journeys/JourneysClient';
 import { LiveListClient } from '../blocks/listings/LiveListClient';
 import { ModalClient } from '../blocks/modal/ModalClient';
 import { QuantityClient } from '../blocks/quantity/QuantityClient';
@@ -34,6 +35,8 @@ export const ISLANDS = {
   choiceCards: ChoiceCardsClient,
   datePicker: DatePickerClient,
   form: FormClient,
+  /* Every Hlou Journeys block (decision 372): one island, one lazy chunk. */
+  journeys: JourneysClient,
   lightbox: LightboxClient,
   liveList: LiveListClient,
   menu: MenuClient,

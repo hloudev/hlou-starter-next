@@ -1037,6 +1037,7 @@ export type LiveRecordsResponse = z.infer<typeof liveRecordsResponseSchema>;
 
 const FORMS_SEGMENT = '/public/forms/';
 const RECORDS_SEGMENT = '/public/records/';
+const JOURNEYS_SEGMENT = '/public/journeys/';
 
 /**
  * The records base a site reads from, derived from the form base every
@@ -1047,6 +1048,17 @@ const RECORDS_SEGMENT = '/public/records/';
 export function recordsEndpointFromFormEndpoint(formEndpoint: string): string {
   if (!formEndpoint.includes(FORMS_SEGMENT)) return '';
   return formEndpoint.replace(FORMS_SEGMENT, RECORDS_SEGMENT);
+}
+
+/**
+ * The Hlou Journeys booking API a site's booking blocks call, derived from
+ * the same form base (`…/api/v1/public/forms/<projectId>/` →
+ * `…/api/v1/public/journeys/<projectId>`, decision 372), so the site routes,
+ * the kernel build and the starter need nothing new. Empty in, empty out.
+ */
+export function bookingEndpointFromFormEndpoint(formEndpoint: string): string {
+  if (!formEndpoint.includes(FORMS_SEGMENT)) return '';
+  return formEndpoint.replace(FORMS_SEGMENT, JOURNEYS_SEGMENT).replace(/\/+$/, '');
 }
 
 /** One collection's URL under a records base, with the locale and the build. */

@@ -19,6 +19,7 @@ import {
   THEME_METADATA_KEY,
 } from '../config';
 import {
+  bookingEndpointFromFormEndpoint,
   lockedSiteScheme,
   pinnedSiteScheme,
   recordsEndpointFromFormEndpoint,
@@ -56,6 +57,12 @@ export type SiteRenderProps = {
    * passes a form base reads live lists too; empty → no runtime read.
    */
   recordsEndpoint?: string;
+  /**
+   * The Hlou Journeys booking API (decision 372). Defaults to
+   * `bookingEndpointFromFormEndpoint(formEndpoint)`, like records; empty →
+   * the booking blocks draw and never fetch.
+   */
+  bookingEndpoint?: string;
   /** Prefixed to hrefs derived from a page id (`/fr`). */
   basePath?: string;
   /** A config from `createSiteConfig` with overrides; defaults to the mode's. */
@@ -149,6 +156,7 @@ export function SiteRender({
   chrome = true,
   formEndpoint = '',
   recordsEndpoint,
+  bookingEndpoint,
   basePath,
   config,
   formBuildId,
@@ -173,6 +181,7 @@ export function SiteRender({
   );
 
   const records = recordsEndpoint ?? recordsEndpointFromFormEndpoint(formEndpoint);
+  const booking = bookingEndpoint ?? bookingEndpointFromFormEndpoint(formEndpoint);
   const scheme = pinnedSiteScheme(snapshot);
   const context: SiteRenderContext = {
     locale: resolved.locale,
@@ -180,6 +189,7 @@ export function SiteRender({
     mode,
     formEndpoint,
     ...(records ? { recordsEndpoint: records } : {}),
+    ...(booking ? { bookingEndpoint: booking } : {}),
     ...(basePath ? { basePath } : {}),
     currentPath: currentPathOf(page, record),
     ...(formBuildId ? { formBuildId } : {}),

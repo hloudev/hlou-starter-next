@@ -11,14 +11,15 @@ import type { BlockVariant, DesignOption, SectionRole } from './design-options';
 /* -------------------------------------------------------------------------- */
 
 /**
- * The palette's four shelves: `layout` holds containers and spacing, `blocks`
+ * The palette's shelves: `layout` holds containers and spacing, `blocks`
  * the agnostic primitives (heading, text, image, button…), `interactive` the
  * blocks that read or write a parcours (scope, dates, quantity, choices,
- * steps, summary), `library` the composed, opinionated sections (hero,
- * feature grid, CTA band…) — the set a later milestone splits into system and
- * agency components.
+ * steps, summary), `booking` the Hlou Journeys blocks (« Réservation »,
+ * decision 372: shown on Journeys sites only), `library` the composed,
+ * opinionated sections (hero, feature grid, CTA band…) — the set a later
+ * milestone splits into system and agency components.
  */
-export type BlockCategory = 'layout' | 'blocks' | 'interactive' | 'library';
+export type BlockCategory = 'layout' | 'blocks' | 'interactive' | 'booking' | 'library';
 
 export type RenderMode = 'static' | 'canvas' | 'preview';
 
@@ -54,6 +55,12 @@ export type SiteRenderContext = {
    * canvas, a draft — a live list draws its frozen records and never fetches.
    */
   recordsEndpoint?: string;
+  /**
+   * The Hlou Journeys booking API a site's booking blocks call
+   * (`…/api/v1/public/journeys/<projectId>`, decision 372). Absent or empty —
+   * the canvas, a draft — the blocks draw and never fetch.
+   */
+  bookingEndpoint?: string;
   /** The render's base path (`/fr`, `/p/<slug>/fr?build=…`): a live list
    *  prefixes the root-relative links the records endpoint answers with. */
   basePath?: string;
@@ -161,6 +168,9 @@ export function readRenderContext(puck: unknown): SiteRenderContext {
     ...(raw.islands === true ? { islands: true } : {}),
     ...(typeof raw.recordsEndpoint === 'string' && raw.recordsEndpoint
       ? { recordsEndpoint: raw.recordsEndpoint }
+      : {}),
+    ...(typeof raw.bookingEndpoint === 'string' && raw.bookingEndpoint
+      ? { bookingEndpoint: raw.bookingEndpoint }
       : {}),
     ...(typeof raw.basePath === 'string' && raw.basePath ? { basePath: raw.basePath } : {}),
     ...(typeof raw.currentPath === 'string' && raw.currentPath.startsWith('/')
