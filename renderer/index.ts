@@ -210,4 +210,6 @@ export type { IconValue, MotionValue, SurfaceValue } from './blocks/style-props'
 export * from './motion';
 export { ACCENT_DECORATIONS, AccentText } from './blocks/accent';
 export type { AccentDecoration } from './blocks/accent';
-export { Icon, readIcon } from './blocks/shared';
+/* `blockRoot`: a block's root attributes, for what the canvas draws in a block's place
+   (the error panel of a variant it cannot run). */
+export { blockRoot, Icon, readIcon } from './blocks/shared';

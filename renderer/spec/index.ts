@@ -10,5 +10,7 @@ export * from './lock';
 export * from './validate';
 export * from './block-props';
 export * from './json-schema';
+/* What Hlou's canvas can draw: the starter's `canvas_unrunnable` check. */
+export * from './canvas-check';
 /* The starter's compiler: spec → `SiteSnapshot`. */
 export * from './compile';
