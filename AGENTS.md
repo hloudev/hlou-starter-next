@@ -40,30 +40,48 @@ theme are written in the **site spec** (`hlou/site/`, skill `hlou-site-spec`).
 - `custom/**` and `app/(custom)/**` are **the user zone** for code. Hlou never
   generates anything there (see `custom/README.md`).
 
+## The canvas rule: read it before writing any code
+
+Hlou's Design canvas and its « Draft · live » preview draw this site's blocks
+**in the browser**, from `renderer/` alone; only a real build runs the Next
+app. So every file a block's `renderer/blocks/<key>/Component.tsx` reaches may
+import **only other `renderer/` files (relative paths) and `react`,
+`react/jsx-runtime`, `zod`, `motion`, `motion/react`, `motion/react-client`**.
+Never `@/custom/…`, `@/lib/…`, `@/site/…`, `next/*`, `next-intl`,
+`server-only`; never an `async` component. A section's own code goes in
+`renderer/blocks/custom/<site>/` (`'use client'` where it needs hooks), and its
+data comes through the node's props as refs Hlou resolves:
+`data: { products: { $collection: 'products' }, slug: { $record: 'slug' }, copy: { title: { $slot: 'site/ui.x' } } }`.
+`pnpm dev`, `pnpm hlou:compile`, `pnpm build` and `pnpm hlou:pack` fail with
+`<file>:<line> [canvas_unrunnable] …` on anything else; fix the code, never the
+check. Skill `hlou-code-variant` has the rule, the data pattern and a whole-site
+port.
+
 ## The zones
 
-| Zone                | Paths                                                                                                                      | Rule                                                                                                                                                   |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Edit freely**     | `hlou/site/**` (the spec), `custom/**`, `app/(custom)/**`, a `codeVariant` branch in `renderer/blocks/<key>/Component.tsx` | Yours. The spec is merged into the project on import; code is kept on every build and accepted by the import.                                          |
-| **Edit with care**  | other `renderer/**`, `components/**`, `app/(site)/**`, `app/(redirects)/**`, `lib/**`, `i18n/**`                           | Accepted, but an edit wins over every later Hlou change to that file, so the site stops getting Hlou's fixes there. Prefer a variant or the user zone. |
-| **Never edit**      | `site/**`, `hlou/site.lock.json`, `hlou/export.json`, `hlou/project.json`, the agent files listed above                    | Compiled from the spec, or regenerated on every export. The import refuses changes here.                                                               |
-| **Never edit**      | `package.json`, the lockfile, `next.config.*`, `tsconfig.json`, `.env*`, `scripts/**`                                      | How the site is built: `scripts/spec-build.mjs` is the spec compiler that `pnpm dev`, `pnpm hlou:compile` and `prebuild` run. The import refuses them. |
-| **Managed in Hlou** | the files already in `public/media/**`                                                                                     | New files are offered to the person importing as new Media assets. A changed existing file is refused: Media keeps the versions.                       |
+| Zone                | Paths                                                                                                                                                                                   | Rule                                                                                                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Edit freely**     | `hlou/site/**` (the spec), `custom/**`, `app/(custom)/**`, a `codeVariant` branch in `renderer/blocks/<key>/Component.tsx` and the files it imports in `renderer/blocks/custom/<site>/` | Yours. The spec is merged into the project on import; code is kept on every build and accepted by the import. A block's code follows the canvas rule above; `custom/**` is for what only `app/(custom)/**` imports. |
+| **Edit with care**  | other `renderer/**`, `components/**`, `app/(site)/**`, `app/(redirects)/**`, `lib/**`, `i18n/**`                                                                                        | Accepted, but an edit wins over every later Hlou change to that file, so the site stops getting Hlou's fixes there. Prefer a variant or the user zone.                                                              |
+| **Never edit**      | `site/**`, `hlou/site.lock.json`, `hlou/export.json`, `hlou/project.json`, the agent files listed above                                                                                 | Compiled from the spec, or regenerated on every export. The import refuses changes here.                                                                                                                            |
+| **Never edit**      | `package.json`, the lockfile, `next.config.*`, `tsconfig.json`, `.env*`, `scripts/**`                                                                                                   | How the site is built: `scripts/spec-build.mjs` is the spec compiler that `pnpm dev`, `pnpm hlou:compile` and `prebuild` run. The import refuses them.                                                              |
+| **Managed in Hlou** | the files already in `public/media/**`                                                                                                                                                  | New files are offered to the person importing as new Media assets. A changed existing file is refused: Media keeps the versions.                                                                                    |
 
 ## Where each kind of change belongs
 
-| The request is about…                             | Where it goes                                                                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| copy: a title, a sentence, a translation, a price | the spec: `hlou/site/content/<locale>.json`, one file per locale (« Pages, contenu, thème » below).                 |
-| pages and sections: add, remove, rename, reorder  | the spec: `hlou/site/pages/<slug>.json` (sections, slots, the canvas document).                                     |
-| composition and theme: blocks, colours, fonts     | the spec: a page's `document`, and `hlou/site/site.json` › `theme`.                                                 |
-| images, logos, fonts                              | a **new** file under `public/media/<dir>/`, named by its path in the spec. Replacing an existing one: Hlou › Media. |
-| collections: fields and records                   | the spec: `hlou/site/collections/<key>.json`.                                                                       |
-| the markup of one block, where no token can do it | a **`codeVariant`** branch in that block's `Component.tsx` (`.claude/skills/hlou-code-variant`).                    |
-| a section no Hlou block draws                     | a **`custom` block** node in the page's document, drawn by a `codeVariant` of `renderer/blocks/custom/`.            |
-| new logic: an API call, a widget, an extra page   | **the user zone**: `custom/**`, and pages in `app/(custom)/[locale]/…`.                                             |
-| CSS no utility can say: a `@font-face`, a class   | **`custom/styles.css`**, or a `custom/*.css` file it `@import`s. Never `app/globals.css`.                           |
-| people, domains, publishing, form delivery        | **Hlou** only. Say so plainly.                                                                                      |
+| The request is about…                             | Where it goes                                                                                                                                                                                                                            |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| copy: a title, a sentence, a translation, a price | the spec: `hlou/site/content/<locale>.json`, one file per locale (« Pages, contenu, thème » below).                                                                                                                                      |
+| pages and sections: add, remove, rename, reorder  | the spec: `hlou/site/pages/<slug>.json` (sections, slots, the canvas document).                                                                                                                                                          |
+| composition and theme: blocks, colours, fonts     | the spec: a page's `document`, and `hlou/site/site.json` › `theme`.                                                                                                                                                                      |
+| images, logos, fonts                              | a **new** file under `public/media/<dir>/`, named by its path in the spec. Replacing an existing one: Hlou › Media.                                                                                                                      |
+| collections: fields and records                   | the spec: `hlou/site/collections/<key>.json`.                                                                                                                                                                                            |
+| the markup of one block, where no token can do it | a **`codeVariant`** branch in that block's `Component.tsx`, within the canvas rule (`.claude/skills/hlou-code-variant`).                                                                                                                 |
+| a section no Hlou block draws                     | a **`custom` block** node in the page's document, drawn by a `codeVariant` of `renderer/blocks/custom/`, its components in `renderer/blocks/custom/<site>/`, its records and copy as `$collection` / `$record` / `$slot` refs in `data`. |
+| a widget on a Hlou page (an API call, a form)     | a `'use client'` component in `renderer/blocks/custom/<site>/`, drawn by a variant (`custom/README.md`, recipe 1).                                                                                                                       |
+| an extra page, or work that needs the server      | **the user zone**: pages in `app/(custom)/[locale]/…` and their helpers in `custom/**`. No block imports them.                                                                                                                           |
+| CSS no utility can say: a `@font-face`, a class   | **`custom/styles.css`**, or a `custom/*.css` file it `@import`s. Never `app/globals.css`.                                                                                                                                                |
+| people, domains, publishing, form delivery        | **Hlou** only. Say so plainly.                                                                                                                                                                                                           |
 
 When a request mixes several of these, do each part where it belongs and **tell
 the user plainly what is left for them in Hlou**. Never satisfy a copy request
@@ -107,9 +125,10 @@ keys, the error codes and worked examples; the JSON Schemas are in
    `pnpm hlou:compile`. If no block can draw it as wanted, make the node a
    `custom` block with `codeVariant: "custom:offre"` and add that branch to
    `renderer/blocks/custom/Component.tsx` (skill `hlou-code-variant`).
-2. **The API**: a typed client in `custom/api/client.ts`, a client component in
-   `custom/components/`, and the page at `app/(custom)/[locale]/agences/page.tsx`.
-   The recipes are in `custom/README.md`.
+2. **The API**: a typed client and a `'use client'` list in
+   `renderer/blocks/custom/acme/` (so a Hlou block could draw it too), and the
+   page at `app/(custom)/[locale]/agences/page.tsx`, which imports them. The
+   recipes are in `custom/README.md`.
 3. **Say what is left**: importing the folder back into Hlou, and publishing.
 
 ## Static export: what can and cannot run
@@ -189,8 +208,10 @@ back. Without `hlou/site/site.json` there is no spec: `pnpm dev` then serves
   `lg` 1180, `xl` 1440 (`.claude/skills/hlou-blocks`).
 - CSS of the site's own goes in `custom/styles.css` (imported by
   `app/globals.css`, which is Hlou's) or in `custom/*.css` files it imports.
-- Read records through `site/content.ts` (`records`, `pick`, `getBySlug`);
-  never copy their text into code (`.claude/skills/hlou-content-contract`).
+- A block reads records through `{ $collection }` / `{ $record }` refs in its
+  props; a page in `app/(custom)/` reads them through `site/content.ts`
+  (`records`, `pick`, `getBySlug`). Never copy their text into code
+  (`.claude/skills/hlou-content-contract`).
   The records themselves are written in `hlou/site/collections/<key>.json`.
 - No `any` (prefer `unknown` + narrowing), no secrets in the tree.
 
@@ -238,7 +259,8 @@ spec goes back and forth with no zip:
    `uploadUrl`.
 4. **Show the person the plan** — the changes, and each conflict with Hlou's
    value and yours (Hlou's is kept unless they choose yours). Fix any refusal
-   and plan again.
+   and plan again. Its `canvas` list names the blocks Hlou's canvas cannot
+   draw (the canvas rule above): say so, and fix that code before applying.
 5. **Apply on their word only** — `site_spec_apply` with the `planId` and the
    conflict ids they chose to resolve to the spec (`keepLocal`). It is one
    change in Hlou, undoable from the project's agent history. If Hlou moved

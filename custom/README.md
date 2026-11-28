@@ -2,8 +2,18 @@
 
 This folder and `app/(custom)/` are yours. **Hlou never generates anything in
 these paths**: a Hlou build keeps every file you put here, and the import back
-into Hlou accepts them as hand-edited files. Everything new goes here: API
-clients, business components, helpers, constants, extra pages.
+into Hlou accepts them as hand-edited files. Pages of your own, their helpers,
+server-side work and the site's CSS go here.
+
+**First, the canvas rule.** Hlou's Design canvas and « Draft · live » draw the
+site's blocks in the browser from `renderer/` alone. **No block may import
+from `custom/`** (nor `next/*`, `next-intl`, `server-only`, `@/lib/*`,
+`@/site/*`), and no block component may be `async`: code that draws a Hlou
+section lives in **`renderer/blocks/custom/<site>/`** and reads its data from
+the block's props (`$collection`, `$record`, `$slot` refs). `pnpm dev`,
+`pnpm hlou:compile` and `pnpm build` fail with `[canvas_unrunnable]` otherwise
+(skill `hlou-code-variant`). `custom/**` is for what only `app/(custom)/**`
+imports.
 
 The rest of the tree belongs to Hlou (see `AGENTS.md` at the root). Three rules
 follow from that, and from the site being a **static export**:
@@ -14,9 +24,11 @@ follow from that, and from the site being a **static export**:
   `react`, `zod` and [`motion`](https://motion.dev) (animations, available to
   every site) are there.
 - **No env variables**: Hlou's build writes its own `.env.local`. Put public
-  configuration in `custom/config.ts`, and never a secret anywhere in the tree.
+  configuration in a constant beside the code that reads it, and never a
+  secret anywhere in the tree.
 
-Import from here with the `@/` alias: `@/custom/api/client`.
+Pages in `app/(custom)/` import from here with the `@/` alias:
+`@/custom/api/client`.
 
 ## The site's CSS — `custom/styles.css`
 
@@ -43,20 +55,20 @@ adds `@import`s of `custom/` files has them moved into `custom/styles.css`;
 any other edit to it is listed as not carried. A `.css` file beside a block in
 `renderer/blocks/` is never loaded by a build either: keep CSS in `custom/`.
 
-## Recipe 1 — a typed API client, used from a `codeVariant`
+## Recipe 1 — an API widget drawn by a Hlou block
 
-`custom/config.ts`:
+A list of agencies fetched from `https://api.example.com/agences`, as a
+section of a Hlou page. Because a block draws it, **every file lives in
+`renderer/blocks/custom/<site>/`** (here `acme/`) and imports only relative
+files, `react` and `zod`, so Hlou's canvas draws it too.
 
-```ts
-/** Public by construction: it ships in the page. */
-export const AGENCES_API_URL = "https://api.example.com";
-```
-
-`custom/api/client.ts`:
+`renderer/blocks/custom/acme/agences-api.ts`:
 
 ```ts
 import { z } from "zod";
-import { AGENCES_API_URL } from "@/custom/config";
+
+/** Public by construction: it ships in the page. */
+const AGENCES_API_URL = "https://api.example.com";
 
 const agenceSchema = z.object({
   id: z.string(),
@@ -77,53 +89,21 @@ export async function listAgences(signal?: AbortSignal): Promise<Agence[]> {
 }
 ```
 
-`custom/copy.ts` — the component's own copy, one entry per locale. It is not
-Hlou content (no Hlou field holds a loading message), so it lives here, read
-with `pick` on the server:
-
-```ts
-import { pick, type Locale } from "@/site/content";
-
-const AGENCES = {
-  title: { fr: "Nos agences", en: "Our agencies", ar: "وكالاتنا" },
-  loading: { fr: "Chargement…", en: "Loading…", ar: "جارٍ التحميل…" },
-  error: {
-    fr: "Impossible de charger les agences.",
-    en: "Could not load the agencies.",
-    ar: "تعذّر تحميل الوكالات.",
-  },
-  empty: {
-    fr: "Aucune agence pour le moment.",
-    en: "No agencies yet.",
-    ar: "لا توجد وكالات حالياً.",
-  },
-};
-
-export type AgencesCopy = Record<keyof typeof AGENCES, string>;
-
-export function agencesCopy(locale: string): AgencesCopy {
-  const text = (key: keyof typeof AGENCES) =>
-    pick(AGENCES[key], locale as Locale) ?? "";
-  return {
-    title: text("title"),
-    loading: text("loading"),
-    error: text("error"),
-    empty: text("empty"),
-  };
-}
-```
-
-`custom/components/AgencesList.tsx` — the data is fetched in the browser, so it
-is a client component with its loading, error and empty states. Its labels come
-in as props (never import `site/content` into a client component: it would ship
-every record to the browser):
+`renderer/blocks/custom/acme/AgencesList.tsx` — the data is fetched in the
+browser, so it is a client component with its loading, error and empty states.
+Its labels come in as props:
 
 ```tsx
 "use client";
 
 import { useEffect, useState } from "react";
-import { listAgences, type Agence } from "@/custom/api/client";
-import type { AgencesCopy } from "@/custom/copy";
+import { listAgences, type Agence } from "./agences-api";
+
+export interface AgencesCopy {
+  loading: string;
+  error: string;
+  empty: string;
+}
 
 type State =
   | { kind: "loading" }
@@ -163,37 +143,67 @@ export function AgencesList({ copy }: { copy: AgencesCopy }) {
 }
 ```
 
-**Wiring it into a Hlou page** goes through a block variant. In Hlou Design,
-put a `custom` block where the list belongs, write its title in Content, and set
-its `codeVariant` to `custom:agences`. Here, add the branch to
-`renderer/blocks/custom/Component.tsx`, right after the `blockParts` line, and
-keep Hlou's default render below it:
+**The copy is content.** In the page's spec, the `custom` node carries the
+variant and its labels as `$slot` refs in `data` (the slots declared on the
+page, a value in every locale's content file):
+
+```json
+{
+  "type": "custom",
+  "props": {
+    "codeVariant": "custom:agences",
+    "title": { "$slot": "agences.title" },
+    "data": {
+      "copy": {
+        "loading": { "$slot": "agences.loading" },
+        "error": { "$slot": "agences.error" },
+        "empty": { "$slot": "agences.empty" }
+      }
+    }
+  }
+}
+```
+
+Hlou resolves the refs before the block draws, on the canvas and in a build
+alike: `props.data.copy.loading` arrives as the text in the page's locale.
+A list of records works the same way: `{ "$collection": "agences" }`, and
+`{ "$record": "slug" }` on a template page.
+
+**The branch**, in `renderer/blocks/custom/Component.tsx`, right after the
+`blockParts` line, Hlou's default render kept below it:
 
 ```tsx
-import { AgencesList } from "@/custom/components/AgencesList";
-import { agencesCopy } from "@/custom/copy";
+import { AgencesList } from "./acme/AgencesList";
 // …
 const { root, context, el, item } = blockParts(props, "custom");
 if (props.codeVariant === "custom:agences") {
   const title = literal(props.title, "");
+  const data = (props.data ?? {}) as { copy?: Record<string, unknown> };
+  const text = (key: string) =>
+    typeof data.copy?.[key] === "string" ? (data.copy[key] as string) : "";
   return (
     <section {...root}>
       <div className="max-w-site-content mx-auto w-full">
         {title ? (
           <h2 {...el("title", "mb-6 font-heading text-site-lg")}>{title}</h2>
         ) : null}
-        <AgencesList copy={agencesCopy(context.locale)} />
+        <AgencesList
+          copy={{
+            loading: text("loading"),
+            error: text("error"),
+            empty: text("empty"),
+          }}
+        />
       </div>
     </section>
   );
 }
 ```
 
-The published site runs it from the next build. **Hlou's Design canvas cannot
-run it live**: the canvas only resolves `react`, `zod`, `motion` and files
-inside `renderer/`, so it shows that block as a code error. When the canvas matters,
-keep a variant to markup and put the data-driven part on a page of your own
-(recipe 2). `.claude/skills/hlou-code-variant` has the full rules.
+`pnpm dev` draws it, Hlou's canvas draws it as soon as the import is accepted,
+and the published site runs it from the next build. Had `AgencesList` stayed in
+`custom/components/`, the build would still render it, but the canvas could
+not: `pnpm hlou:compile` would refuse it with `[canvas_unrunnable]`.
 
 ## Recipe 2 — a page in `app/(custom)/`, linked from a Hlou page
 
@@ -213,13 +223,48 @@ export {
 export const dynamicParams = false;
 ```
 
+`custom/copy.ts` — the page's own copy, one entry per locale, read with `pick`
+on the server. A page may import `@/site/content` and `custom/**`; a block may
+not, which is why recipe 1 takes its copy from `$slot` refs instead:
+
+```ts
+import { pick, type Locale } from "@/site/content";
+
+const AGENCES = {
+  title: { fr: "Nos agences", en: "Our agencies", ar: "وكالاتنا" },
+  loading: { fr: "Chargement…", en: "Loading…", ar: "جارٍ التحميل…" },
+  error: {
+    fr: "Impossible de charger les agences.",
+    en: "Could not load the agencies.",
+    ar: "تعذّر تحميل الوكالات.",
+  },
+  empty: {
+    fr: "Aucune agence pour le moment.",
+    en: "No agencies yet.",
+    ar: "لا توجد وكالات حالياً.",
+  },
+};
+
+export function agencesCopy(locale: string) {
+  const text = (key: keyof typeof AGENCES) =>
+    pick(AGENCES[key], locale as Locale) ?? "";
+  return {
+    title: text("title"),
+    loading: text("loading"),
+    error: text("error"),
+    empty: text("empty"),
+  };
+}
+```
+
 `app/(custom)/[locale]/agences/page.tsx` draws Hlou's Header and Footer around
-its own content with `components/SiteFrame`:
+its own content with `components/SiteFrame`, and reuses recipe 1's client
+component:
 
 ```tsx
 import { setRequestLocale } from "next-intl/server";
 import SiteFrame from "@/components/SiteFrame";
-import { AgencesList } from "@/custom/components/AgencesList";
+import { AgencesList } from "@/renderer/blocks/custom/acme/AgencesList";
 import { agencesCopy } from "@/custom/copy";
 
 export default async function AgencesPage({
@@ -260,8 +305,9 @@ site's own pace, with reduced motion handled. Write Motion code only for what
 the spec cannot say, such as a hero whose image drifts and fades as the page
 scrolls past it.
 
-`custom/components/ScrollHero.tsx` — a client component on Motion's React
-hooks. Its first frame is the complete hero (nothing starts hidden), and a
+`renderer/blocks/hero/ScrollHero.tsx` — a client component on Motion's React
+hooks, beside the block that draws it (the canvas rule: a block imports only
+`renderer/` files). Its first frame is the complete hero (nothing starts hidden), and a
 visitor who asks for reduced motion gets it still:
 
 ```tsx
@@ -310,7 +356,7 @@ right after the `blockParts` line (set `codeVariant: "custom:scroll-hero"` on
 the hero in the spec, or in Hlou Design):
 
 ```tsx
-import { ScrollHero } from "@/custom/components/ScrollHero";
+import { ScrollHero } from "./ScrollHero";
 // …
 if (props.codeVariant === "custom:scroll-hero") {
   const title = literal(props.title, "");
@@ -335,12 +381,10 @@ if (props.codeVariant === "custom:scroll-hero") {
 }
 ```
 
-- **The canvas.** Imported from `@/custom/…`, the variant builds and
-  publishes but shows as a code error on Hlou's canvas (recipe 1). To see it
-  play there, put `ScrollHero.tsx` beside the block
-  (`renderer/blocks/hero/ScrollHero.tsx`) and import it as `./ScrollHero`:
-  the canvas hands in `motion` and runs it. That file is then an « edit with
-  care » renderer file (`AGENTS.md`).
+- **The canvas** hands in `motion` and runs `./ScrollHero` live. Imported from
+  `@/custom/…` instead, the variant would fail `pnpm hlou:compile` with
+  `[canvas_unrunnable]`. The new file is an « edit with care » renderer file
+  (`AGENTS.md`).
 - **A server component draws `motion.*` elements** from `motion/react-client`
   (`import * as m from "motion/react-client"`) without a `"use client"` file;
   hooks (`useScroll`, `useTransform`, `useReducedMotion`) need one.

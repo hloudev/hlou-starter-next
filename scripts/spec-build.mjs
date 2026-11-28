@@ -10,6 +10,13 @@
 // Everything comes from the vendored renderer (`renderer/`), so the same spec
 // renders here as Hlou builds it, with no Hlou package and no network.
 //
+// Each run also checks that Hlou's canvas can draw every block
+// (`checkCanvasRunnable`, the renderer's canvas rule): Design's canvas and
+// « Draft · live » run `renderer/` in the browser, so a block file may import
+// only other `renderer/` files and react, zod and motion, and no component may
+// be async. Each refusal prints as `<file>:<line> [canvas_unrunnable] …`, and
+// fails the run as a spec error does.
+//
 //   node scripts/spec-build.mjs            compile once; exit 1 on an invalid spec   (pnpm hlou:compile)
 //   node scripts/spec-build.mjs --if-spec  the same, and nothing at all without hlou/site/site.json (pnpm build)
 //   node scripts/spec-build.mjs --dev …    compile, recompile on every change under hlou/site/
@@ -38,6 +45,8 @@ const SPEC_DIR = join(root, "hlou", "site");
 const SITE_JSON = join(SPEC_DIR, "site.json");
 const SITE_DIR = join(root, "site");
 const MEDIA_DIR = join(root, "public", "media");
+const RENDERER_DIR = join(root, "renderer");
+const SCRIPT = /\.(tsx?|jsx?)$/;
 
 const args = process.argv.slice(2);
 const dev = args[0] === "--dev";
@@ -171,6 +180,46 @@ function compile(renderer) {
 }
 
 /* ---------------------------------------------------------------------------- */
+/*                                    Canvas                                    */
+/* ---------------------------------------------------------------------------- */
+
+/** The renderer's scripts, by path from the starter's root: what the canvas runs. */
+function readRendererScripts() {
+  const files = {};
+  for (const path of walk(RENDERER_DIR)) {
+    if (SCRIPT.test(path)) files[path] = readFileSync(join(root, path), "utf8");
+  }
+  return files;
+}
+
+/**
+ * Whether Hlou's canvas can draw every block: true, or false after printing
+ * each import or async component it cannot run. A renderer older than the
+ * check has nothing to say.
+ */
+let canvasDrawable = true;
+function checkCanvas(renderer) {
+  if (typeof renderer.checkCanvasRunnable !== "function") return true;
+  const issues = renderer.checkCanvasRunnable(readRendererScripts());
+  const before = canvasDrawable;
+  canvasDrawable = issues.length === 0;
+  if (canvasDrawable) {
+    if (!before)
+      console.log("hlou:compile: Hlou's canvas can draw every block again");
+    return true;
+  }
+  const blocks = renderer.canvasUnrunnableBlocks(issues);
+  console.error(
+    `hlou:compile: Hlou's canvas cannot draw ${blocks.length} block(s) (${blocks.join(", ")}): ` +
+      `${issues.length} error(s) — keep their code in renderer/blocks/ (skill hlou-code-variant)`,
+  );
+  for (const issue of issues) {
+    console.error(`  ${renderer.formatCanvasIssue(issue)}`);
+  }
+  return false;
+}
+
+/* ---------------------------------------------------------------------------- */
 /*                                     Dev                                      */
 /* ---------------------------------------------------------------------------- */
 
@@ -194,7 +243,26 @@ function watchSpec(renderer) {
     if (!existsSync(dir)) continue;
     watchers.push(watch(dir, { recursive: true }, schedule));
   }
-  console.log("hlou:compile: watching hlou/site/ and public/media/");
+  /* A block file changed: the canvas check again, nothing to compile. */
+  let canvasTimer = null;
+  if (existsSync(RENDERER_DIR)) {
+    watchers.push(
+      watch(RENDERER_DIR, { recursive: true }, (_event, file) => {
+        if (file && !SCRIPT.test(String(file))) return;
+        clearTimeout(canvasTimer);
+        canvasTimer = setTimeout(() => {
+          try {
+            checkCanvas(renderer);
+          } catch (error) {
+            console.error(
+              `hlou:compile: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }, 120);
+      }),
+    );
+  }
+  console.log("hlou:compile: watching hlou/site/, public/media/ and renderer/");
   return () => watchers.forEach((watcher) => watcher.close());
 }
 
@@ -238,6 +306,7 @@ if (dev) {
   if (hasSpec) {
     const renderer = await loadRenderer();
     compile(renderer);
+    checkCanvas(renderer);
     stop = watchSpec(renderer);
   }
   const child = runNextDev(rest);
@@ -247,5 +316,7 @@ if (dev) {
   });
 } else if (hasSpec) {
   const renderer = await loadRenderer();
-  process.exit(compile(renderer) ? 0 : 1);
+  const compiled = compile(renderer);
+  const drawable = checkCanvas(renderer);
+  process.exit(compiled && drawable ? 0 : 1);
 }
