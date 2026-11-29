@@ -3,10 +3,10 @@
 /* -------------------------------------------------------------------------- */
 
 /*
- * The Hlou Journeys public booking API as the blocks read it (decision 372,
- * `/api/v1/public/journeys/:projectId/*`). The renderer imports nothing from
- * `@hlou/*`, so these are copies of the shapes it reads from
- * `@hlou/vertical-journeys/contracts/public` (`public*Schema`) — only the
+ * The Hlou Journeys public booking API as the blocks read it
+ * (`/api/v1/public/journeys/:projectId/*`). The renderer imports nothing from
+ * Hlou's packages, so these are copies of the shapes it reads from
+ * the API's public contracts (`public*Schema`) — only the
  * fields a block uses. No zod: this module is in the Journeys island.
  */
 
@@ -42,7 +42,7 @@ export type OfferExperience = {
   pricingMode: 'per_person' | 'per_group';
   bookingMode: BookingMode;
   meetingPoint: string | null;
-  /** « Tarif enfant »: a child's discount in percent, `null` when off (decision 378). */
+  /** « Tarif enfant »: a child's discount in percent, `null` when off. */
   childDiscountPercent?: number | null;
   mediaIds: string[];
   priceFrom: PriceFrom | null;
@@ -69,7 +69,7 @@ export type OfferProperty = {
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
-  /** The oldest age that counts as a child (11: « moins de 12 ans », decision 378). */
+  /** The oldest age that counts as a child (11: « moins de 12 ans »). */
   childMaxAge?: number;
   paymentMethods: PaymentMethod[];
 };
@@ -170,7 +170,7 @@ export type Selection = {
   extras: Array<{ extraId: string; qty?: number }>;
 };
 
-/** Where every call goes, and which build asks (`X-Hlou-Build`, decision 377). */
+/** Where every call goes, and which build asks (`X-Hlou-Build`). */
 export type ApiTarget = { endpoint: string; buildId?: string };
 
 /** An API error: its `APP_ERR_*` code (`NETWORK` when nothing came back) and details. */

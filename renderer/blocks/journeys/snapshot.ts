@@ -20,11 +20,11 @@ import { mediaImgAttrs } from '../media';
 /* -------------------------------------------------------------------------- */
 
 /*
- * The Hlou Journeys offer as a site snapshot carries it (`verticals.journeys`,
- * decision 365, M50 J8b). The renderer imports nothing from `@hlou/*`, so this
- * is a copy of the shape `@hlou/vertical-journeys` writes and validates
+ * The Hlou Journeys offer as a site snapshot carries it (`verticals.journeys`).
+ * The renderer imports nothing from Hlou's packages, so this
+ * is a copy of the shape the booking service writes and validates
  * (`journeysSnapshotSchema`); `journeys-site-contract.test.ts` in
- * `packages/api` holds the two together. Text is per site locale; photos are
+ * the API holds the two together. Text is per site locale; photos are
  * media ids of the site's library, resolved against `snapshot.media` like any
  * other medium. Prices are « à partir de », for first paint only: the booking
  * API stays the truth.
@@ -46,7 +46,7 @@ export type JourneysSnapshotProperty = {
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
-  /** The oldest age that counts as a child (decision 378); absent before F4. */
+  /** The oldest age that counts as a child; absent before F4. */
   childMaxAge?: number;
 };
 
@@ -76,7 +76,7 @@ export type JourneysSnapshotExperience = {
   pricingMode: 'per_person' | 'per_group';
   bookingMode: 'instant' | 'request';
   meetingPoint: string | null;
-  /** « Tarif enfant » in percent, `null` when off (decision 378); absent before F4. */
+  /** « Tarif enfant » in percent, `null` when off; absent before F4. */
   childDiscountPercent?: number | null;
   mediaIds: string[];
   priceFrom: PriceFrom | null;
@@ -217,7 +217,7 @@ function moneyFrom(priceFrom: PriceFrom | null, currency: string) {
 }
 
 /**
- * What a `{ $journeys: source }` binding resolves to (M50 J8b): a static
+ * What a `{ $journeys: source }` binding resolves to: a static
  * collection of the offer's entries in one locale — names and text, photos
  * resolved against the site's media, « à partir de » as money — so a list
  * block draws it as it draws records. A record's `slug` is the entry's id
@@ -320,7 +320,7 @@ function islandPhoto(media: ResolvedMedia): IslandPhoto {
 const PHOTOS_PER_ENTRY = 3;
 
 /**
- * The booking blocks' first paint (M50 J8b): the offer in one locale, shaped
+ * The booking blocks' first paint: the offer in one locale, shaped
  * as `GET /offer` answers it, and each unit type's and outing's photos. The
  * island draws it before the API answers and keeps the API's answer after.
  * `bookings` reads `open` until then: what the site takes, and every price,

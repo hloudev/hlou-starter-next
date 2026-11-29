@@ -53,7 +53,7 @@ type Phase =
   | { kind: 'failed' }
   | { kind: 'handoff'; link: string; amountMinor: number };
 
-/** An experience added to the stay (decision 379): its departure and who goes. */
+/** An experience added to the stay: its departure and who goes. */
 type Added = {
   experienceId: string;
   departureId: string;
@@ -90,7 +90,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * The selection the query names: a stay (`unit`, dates, guests) or seats (`departure`,
- * `adults`, `kids`: children counted, each as the property's child cut-off, decision 378).
+ * `adults`, `kids`: children counted, each as the property's child cut-off).
  */
 function selectionOf(query: URLSearchParams | null, offer: Offer | null): Selection | null {
   if (!query) return null;
@@ -132,7 +132,7 @@ function selectionOf(query: URLSearchParams | null, offer: Offer | null): Select
 }
 
 /**
- * A per-person extra's first number when ticked (decision 380): the party, never above
+ * A per-person extra's first number when ticked: the party, never above
  * its cap; anything else starts at one.
  */
 export function initialExtraQty(
@@ -144,7 +144,7 @@ export function initialExtraQty(
   return Math.max(1, Math.min(extra.maxQty, party));
 }
 
-/** The stay's selection with the experience added to it (decision 379). */
+/** The stay's selection with the experience added to it. */
 export function withExperience(
   selection: Selection,
   added: Added | null,
@@ -167,7 +167,7 @@ export function withExperience(
 /**
  * The extras ticked, as the API takes them. A per-person extra with no cap (half board,
  * `maxQty` unset) is for the whole party: it goes without `qty`, so the server counts the
- * stay's guests. Sending the box's `1` priced half board for one person (M50 Z1). A capped
+ * stay's guests. Sending the box's `1` priced half board for one person. A capped
  * one keeps the number chosen (the server refuses a party above its cap).
  */
 export function extraChoices(
@@ -208,7 +208,7 @@ function errorCode(error: unknown): string {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Who goes on the experience added to the stay (decisions 378, 379): adults and
+ * Who goes on the experience added to the stay: adults and
  * children under the property's cut-off, the stay's party to start with, within the
  * seats the departure has left.
  */
@@ -266,7 +266,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
   );
 }
 
-/** A text field drawn like the M40 inputs: the label above, the error under. */
+/** A text field drawn like the form's other inputs: the label above, the error under. */
 function Field({
   id,
   label,
@@ -341,7 +341,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const selectionKey = selection ? JSON.stringify([selection.stays, selection.seats]) : '';
   const [offered, setOffered] = useState<Offered[] | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
-  /* The live hold, given back when the selection changes (`replaces`, decision 379). */
+  /* The live hold, given back when the selection changes (`replaces`). */
   const holdRef = useRef<string | null>(null);
   /* What the live hold holds (`selectionKey`'s shape): the checkout waits until it matches. */
   const heldKey = useRef('');
@@ -371,7 +371,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const experienceId = query?.get('experience') ?? '';
   const experience = offer?.experiences.find((entry) => entry.id === experienceId);
   const addedExperience = offer?.experiences.find((entry) => entry.id === added?.experienceId);
-  /* Either part on request makes the whole booking a request (decision 379). */
+  /* Either part on request makes the whole booking a request. */
   const request =
     (unit ?? experience)?.bookingMode === 'request' || addedExperience?.bookingMode === 'request';
   const extraList = useMemo(
@@ -436,7 +436,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     return () => window.clearTimeout(timer);
   }, [offer?.bookings, selectionKey, hold]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* The experiences leaving during the stay, with seats left (decision 379). */
+  /* The experiences leaving during the stay, with seats left. */
   const stayRange = base?.stays[0] ? `${base.stays[0].checkIn}|${base.stays[0].checkOut}` : '';
   useEffect(() => {
     if (!target || !offer || offer.bookings !== 'open' || !stayRange) return;

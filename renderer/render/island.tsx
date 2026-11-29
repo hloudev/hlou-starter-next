@@ -35,7 +35,7 @@ export const ISLANDS = {
   choiceCards: ChoiceCardsClient,
   datePicker: DatePickerClient,
   form: FormClient,
-  /* Every Hlou Journeys block (decision 372): one island, one lazy chunk. */
+  /* Every Hlou Journeys block: one island, one lazy chunk. */
   journeys: JourneysClient,
   lightbox: LightboxClient,
   liveList: LiveListClient,

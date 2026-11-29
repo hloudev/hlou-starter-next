@@ -15,7 +15,7 @@ import type { BlockVariant, DesignOption, SectionRole } from './design-options';
  * the agnostic primitives (heading, text, image, button…), `interactive` the
  * blocks that read or write a parcours (scope, dates, quantity, choices,
  * steps, summary), `booking` the Hlou Journeys blocks (« Réservation »,
- * decision 372: shown on Journeys sites only), `library` the composed,
+ * shown on Journeys sites only), `library` the composed,
  * opinionated sections (hero, feature grid, CTA band…) — the set a later
  * milestone splits into system and agency components.
  */
@@ -57,7 +57,7 @@ export type SiteRenderContext = {
   recordsEndpoint?: string;
   /**
    * The Hlou Journeys booking API a site's booking blocks call
-   * (`…/api/v1/public/journeys/<projectId>`, decision 372). Absent or empty —
+   * (`…/api/v1/public/journeys/<projectId>`). Absent or empty —
    * the canvas, a draft — the blocks draw and never fetch.
    */
   bookingEndpoint?: string;
@@ -103,7 +103,7 @@ export const ATTRIBUTION_METADATA_KEY = 'hlAttribution';
  *  asset id: fonts resolve a custom face from it (`config`), and the booking
  *  blocks their photos. */
 export const SITE_MEDIA_METADATA_KEY = 'hlSiteMedia';
-/** Where `SiteRender` puts `snapshot.verticals` (M50 J8b): the Journeys
+/** Where `SiteRender` puts `snapshot.verticals`: the Journeys
  *  booking blocks draw their first paint and photos from it. Absent = none. */
 export const SITE_VERTICALS_METADATA_KEY = 'hlVerticals';
 /** The node id of the Footer block whose legal row carries the badge

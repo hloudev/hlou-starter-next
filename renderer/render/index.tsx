@@ -58,7 +58,7 @@ export type SiteRenderProps = {
    */
   recordsEndpoint?: string;
   /**
-   * The Hlou Journeys booking API (decision 372). Defaults to
+   * The Hlou Journeys booking API. Defaults to
    * `bookingEndpointFromFormEndpoint(formEndpoint)`, like records; empty →
    * the booking blocks draw and never fetch.
    */
@@ -226,7 +226,7 @@ export function SiteRender({
       [RENDER_CONTEXT_METADATA_KEY]: context,
       [THEME_METADATA_KEY]: snapshot.theme,
       [SITE_MEDIA_METADATA_KEY]: snapshot.media,
-      /* A vertical's part (M50 J8b): the booking blocks' first paint and photos. */
+      /* A vertical's part: the booking blocks' first paint and photos. */
       ...(snapshot.verticals ? { [SITE_VERTICALS_METADATA_KEY]: snapshot.verticals } : {}),
       ...(showAttribution ? { [ATTRIBUTION_METADATA_KEY]: attribution } : {}),
       ...(footer ? { [ATTRIBUTION_FOOTER_METADATA_KEY]: footer.id } : {}),

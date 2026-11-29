@@ -303,7 +303,7 @@ function resolveCollection(
 }
 
 /**
- * `{ $journeys: source }` (M50 J8b): the site's Hlou Journeys offer from
+ * `{ $journeys: source }`: the site's Hlou Journeys offer from
  * `snapshot.verticals.journeys`, as a static collection in this locale. A
  * site without it resolves to an empty one.
  */
@@ -487,7 +487,7 @@ function resolveOverrides(
  * its own path, nested or not), `{ $collection }` → published records
  * after `query`, `{ $form }` → the form and its fields, `{ $record }` → the
  * current record's field on a template page, `{ $journeys }` → the site's
- * Journeys offer as a collection (M50 J8b). `rootProps` is left as is. Pure.
+ * Journeys offer as a collection. `rootProps` is left as is. Pure.
  */
 export function resolveDoc(input: ResolveDocInput): ResolvedDoc {
   const ctx = createContext(input);

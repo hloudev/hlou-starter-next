@@ -116,7 +116,7 @@ export function isStateRef(value: unknown): value is StateRef {
 }
 
 /**
- * What a `{ $journeys }` binding reads (decision 365, M50 J8b): the Hlou Journeys
+ * What a `{ $journeys }` binding reads: the Hlou Journeys
  * offer the site snapshot carries (`snapshot.verticals.journeys`), read-only.
  */
 export const JOURNEYS_SOURCES = ['unitTypes', 'experiences', 'extras', 'property'] as const;
@@ -135,9 +135,9 @@ export function isJourneysRef(value: unknown): value is JourneysRef {
 /* -------------------------------------------------------------------------- */
 
 /**
- * A vertical's part of a site snapshot (`snapshot.verticals[key]`, M50 J8b): `data`
+ * A vertical's part of a site snapshot (`snapshot.verticals[key]`): `data`
  * is what a production site shows; `preview`, when it differs, what a preview
- * build, the canvas and the draft view show (drafts too, decision 377). A version
+ * build, the canvas and the draft view show (drafts too). A version
  * is frozen once and promoted unchanged, so it holds both, and whoever builds or
  * serves it keeps one (`snapshotForEnvironment`).
  */

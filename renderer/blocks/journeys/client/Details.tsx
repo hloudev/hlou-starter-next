@@ -47,13 +47,13 @@ const DEFAULT_CHILD_MAX_AGE = 11;
 
 type Line = { label: string; amountMinor: number };
 
-/** « moins de 12 ans »: the property's child cut-off plus one (decision 378). */
+/** « moins de 12 ans »: the property's child cut-off plus one. */
 export function childUnder(offer: Offer): number {
   return (offer.property.childMaxAge ?? DEFAULT_CHILD_MAX_AGE) + 1;
 }
 
 /**
- * Children as a seat request carries them (decisions 378, 379): a count is enough
+ * Children as a seat request carries them: a count is enough
  * with one cut-off, so each child goes as the cut-off's age.
  */
 export function childAgesFor(count: number, offer: Offer): number[] {
@@ -71,7 +71,7 @@ export function childSeatMinor(adultMinor: number, discountPercent: number | nul
 /**
  * A quote's lines as the guest reads them: the nights of each stay in one
  * line (« Tente Dune · 2 nuits »), each extra and outing by name — an outing's
- * adults and children apart (« Méharée · 1 enfant (−12 ans) », decision 378) —
+ * adults and children apart (« Méharée · 1 enfant (−12 ans) ») —
  * and the taxes. A zero line (VAT included) is left out.
  */
 export function quoteLines(view: View, offer: Offer, quote: Quote): Line[] {
@@ -155,7 +155,7 @@ function Gallery({
 }
 
 /**
- * A stay of one unit type: the two-month calendar (the M40 grid), the guests,
+ * A stay of one unit type: the two-month calendar, the guests,
  * then the stay's price from `GET /availability` — or « Pris à ces dates »
  * with the free dates nearby — and « Réserver » to the checkout.
  */
@@ -511,7 +511,7 @@ export function ExperienceDetailView({ view }: { view: View }): ReactElement {
                 {fill(m.childPrice, { under, amount: money(discounted) })}
               </p>
             ) : null}
-            {/* Adults and children (decision 378): a child is under the property's cut-off. */}
+            {/* Adults and children: a child is under the property's cut-off. */}
             <StepRow
               view={view}
               label={m.adultsLabel}

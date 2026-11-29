@@ -119,8 +119,7 @@ export function whatsappHref(phone: string | null): string | null {
 
 /**
  * The site's offer (`GET /offer`), shared by every Journeys block on the
- * page. It starts from the snapshot's offer when the block has one (`first`,
- * M50 J8b) — names, photos, « à partir de » — and the API's answer replaces
+ * page. It starts from the snapshot's offer when the block has one (`first`) — names, photos, « à partir de » — and the API's answer replaces
  * it. Without either it stays `null` (the canvas, while it loads); `failed`
  * when the API could not be read.
  */
@@ -174,7 +173,7 @@ export function ModeTag({ view, mode }: { view: View; mode: BookingMode }): Reac
 
 /**
  * An entry's photo (`index` of its own, from the site's library through the
- * snapshot, M50 J8b), or the site's media fill where it has none.
+ * snapshot), or the site's media fill where it has none.
  */
 export function Photo({
   view,
@@ -232,7 +231,7 @@ export function Problem({
   );
 }
 
-/** A −/+ stepper (the M40 look), labelled by its row. */
+/** A −/+ stepper (the same look as elsewhere), labelled by its row. */
 export function Stepper({
   view,
   label,
@@ -302,8 +301,8 @@ export function StepRow({
 }
 
 /**
- * The booking block on a production site that takes no bookings
- * (decision 377, JD 13J / 13K): « Réservations bientôt ouvertes » while the
+ * The booking block on a production site that takes no bookings:
+ * « Réservations bientôt ouvertes » while the
  * vertical is in `setup`, « Réservations fermées pour le moment » when paused,
  * with « Écrire sur WhatsApp » when the property has a number.
  */

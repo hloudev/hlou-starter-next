@@ -129,7 +129,7 @@ export function GuestsField({
   );
 }
 
-/** The stay's two dates as the M40 split date field (Arrivée / Départ). */
+/** The stay's two dates as the split date field (Arrivée / Départ). */
 export function StayDates({
   view,
   value,

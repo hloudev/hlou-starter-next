@@ -619,7 +619,7 @@ export const recordRefSchema = z.object({ $record: z.string().min(1) });
 export type RecordRef = z.infer<typeof recordRefSchema>;
 
 /**
- * A block prop fed by the site's Hlou Journeys offer (decision 365, M50 J8b):
+ * A block prop fed by the site's Hlou Journeys offer:
  * the unit types, outings, extras or the property the snapshot carries under
  * `verticals.journeys`, read-only. `resolveDoc` turns it into a resolved
  * collection, so a list block draws it as it draws records.
@@ -764,8 +764,8 @@ export const collectionSourceSchema = collectionRefSchema.meta({
 } satisfies BoundMeta);
 
 /**
- * A list's source: a collection, or the site's Journeys offer (`{ $journeys }`,
- * M50 J8b). The inspector edits the collection half; the Journeys half is
+ * A list's source: a collection, or the site's Journeys offer (`{ $journeys }`).
+ * The inspector edits the collection half; the Journeys half is
  * written by the seed, the agent or a template.
  */
 export const listSourceSchema = z
@@ -999,7 +999,7 @@ export const siteSnapshotSchema = z.object({
    *  version: a link to one stays unprefixed. */
   legacyPaths: z.array(z.string()).optional(),
   /**
-   * What the verticals a site runs contribute (M50 J8b), by vertical: Hlou
+   * What the verticals a site runs contribute, by vertical: Hlou
    * Journeys' offer under `journeys`, read by `{ $journeys }` and the booking
    * blocks' first paint. Each vertical validated its own part; the renderer
    * narrows what it reads. Absent on a site with none, and on a version frozen
@@ -1089,7 +1089,7 @@ export function recordsEndpointFromFormEndpoint(formEndpoint: string): string {
 /**
  * The Hlou Journeys booking API a site's booking blocks call, derived from
  * the same form base (`…/api/v1/public/forms/<projectId>/` →
- * `…/api/v1/public/journeys/<projectId>`, decision 372), so the site routes,
+ * `…/api/v1/public/journeys/<projectId>`), so the site routes,
  * the kernel build and the starter need nothing new. Empty in, empty out.
  */
 export function bookingEndpointFromFormEndpoint(formEndpoint: string): string {
@@ -1146,7 +1146,7 @@ export function snapshotForEnvironment<
     );
   }
   if (!snapshot.verticals) return { ...snapshot, records };
-  /* A vertical's part keeps the one environment too (M50 J8b): production
+  /* A vertical's part keeps the one environment too: production
      never sees a draft offer; a preview shows its own when it has one. */
   const verticals: NonNullable<SiteSnapshot['verticals']> = {};
   for (const [key, entry] of Object.entries(snapshot.verticals)) {

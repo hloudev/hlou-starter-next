@@ -19,7 +19,7 @@ import { SearchView } from './client/Search';
 /* -------------------------------------------------------------------------- */
 
 /**
- * The one Hlou Journeys island (decision 372): every booking block renders
+ * The one Hlou Journeys island: every booking block renders
  * through it, so a page loads one Journeys chunk, lazily, whatever blocks it
  * holds (`kernel-journeys-budget`). It reads the public booking API at
  * `endpoint`; without one (the canvas, a draft) it draws and never fetches.

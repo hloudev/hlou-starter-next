@@ -51,7 +51,7 @@ function journeysBlock<S extends z.ZodObject>(
 /* -------------------------------------------------------------------------- */
 
 /*
- * The « Réservation » shelf (decision 372): Canvas shows it on Journeys sites
+ * The « Réservation » shelf: Canvas shows it on Journeys sites
  * only. Every block draws through the one Journeys island.
  */
 

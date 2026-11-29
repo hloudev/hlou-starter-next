@@ -9,8 +9,8 @@ import type { PluralForms } from '../../widgets/calendar/locale';
 /* -------------------------------------------------------------------------- */
 
 /**
- * The Journeys blocks' copy on a site (`site.journeys.*` of the JD design,
- * decision 372). Server only: the shell picks the visitor's language and
+ * The Journeys blocks' copy on a site (`site.journeys.*` of the JD design).
+ * Server only: the shell picks the visitor's language and
  * hands the island its one copy as props, so the Journeys chunk ships no
  * catalog. `{name}` placeholders are filled by `fill`; plurals are
  * `Intl.PluralRules` forms with `{n}`.
@@ -70,13 +70,13 @@ export type JourneysMessages = {
   departures: string;
   full: string;
   participants: string;
-  /** `{under}`: the property's child cut-off (« moins de 12 ans »), decision 378. */
+  /** `{under}`: the property's child cut-off (« moins de 12 ans »),. */
   childrenUnder: string;
   /** « Enfant (−12 ans) : 22,500 TND »: `{under}`, `{amount}`. */
   childPrice: string;
   /** `{under}`: a quote line's children (« −12 ans »). */
   childTag: string;
-  /** « Ajouter une expérience » (decision 379): the stay checkout's step. */
+  /** « Ajouter une expérience »: the stay checkout's step. */
   stepExperience: string;
   experienceLead: string;
   experienceRemove: string;

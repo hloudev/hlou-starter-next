@@ -74,7 +74,7 @@ export type JourneysIslandProps = {
   /** The block's id: the island's element ids start with it. */
   id: string;
   endpoint: string;
-  /** A preview build's id (`X-Hlou-Build`): test mode (decision 377). */
+  /** A preview build's id (`X-Hlou-Build`): test mode. */
   buildId?: string;
   locale: string;
   dir: 'ltr' | 'rtl';
@@ -91,7 +91,7 @@ export type JourneysIslandProps = {
   showExperiences?: boolean;
   showSearch?: boolean;
   /**
-   * The site snapshot's offer (`{ $journeys }`, M50 J8b): drawn first, before
+   * The site snapshot's offer (`{ $journeys }`): drawn first, before
    * `GET /offer` answers, then replaced by the answer. Its `bookings` and its
    * prices are first paint only. Lists and details get it.
    */

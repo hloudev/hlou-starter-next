@@ -49,7 +49,7 @@ export const listingMappingSchema = z.object({
 });
 
 export const listingsSchema = z.object({
-  /** A collection, or the site's Journeys offer (`{ $journeys: 'unitTypes' }`, M50 J8b). */
+  /** A collection, or the site's Journeys offer (`{ $journeys: 'unitTypes' }`). */
   source: listSourceSchema.nullable(),
   title: boundSchema(z.string()),
   layout: z.enum(['grid', 'rows', 'carousel']),

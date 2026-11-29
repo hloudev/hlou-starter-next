@@ -11,7 +11,7 @@ import { styleProps } from '../style-props';
 /* -------------------------------------------------------------------------- */
 
 /*
- * The ten Hlou Journeys blocks (decision 372, the « Réservation » shelf). Their
+ * The ten Hlou Journeys blocks (the « Réservation » shelf). Their
  * content is the site's offer, read from the booking API at runtime, so the
  * props only say how a block looks and where each step leads. A `…Href` is a
  * site path (base path added at resolve time); empty means « this page ». An

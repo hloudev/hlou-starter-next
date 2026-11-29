@@ -1420,7 +1420,7 @@
   }
 
   /* --------------------------- Hlou Journeys blocks ------------------------- */
-  /* The booking blocks (decision 372, JD boards 09 and 13): site tokens only,
+  /* The booking blocks: site tokens only,
      every dimension from `JOURNEYS_BLOCK_LAYOUT` as a `--jr-*` property on the
      block root. Logical properties throughout, so RTL mirrors. The preview
      ribbon is the one colour from outside the site (13L): a production build
@@ -1493,7 +1493,7 @@
     border-radius: var(--site-radius);
     background: var(--site-media-fill);
   }
-  /* An offer's photo (M50 J8b) fills the frame the fill drew: its own size
+  /* An offer's photo fills the frame the fill drew: its own size
      never grows the row it sits in (no width/height attributes, whose ratio
      would; `contain: size` drops the file's own). */
   img.hl-jr-media {
@@ -1897,7 +1897,7 @@
     border-inline-start: 1px solid var(--site-hairline);
   }
   /* « Envoyer une demande » is wider than the side column: it wraps inside it
-     rather than pushing the price out of the card (M50 J8b). */
+     rather than pushing the price out of the card. */
   .hl-jr-result__side .hl-jr-btn {
     max-inline-size: 100%;
     padding-inline: 18px;
@@ -2289,7 +2289,7 @@
       color: var(--site-accent);
     }
     /* « Confirmer la réservation » wraps rather than squeezing what is due
-       into one word a line (M50 J8b). */
+       into one word a line. */
     .hl-jr-bar {
       grid-template-columns: minmax(8em, 1fr) minmax(0, auto);
     }
@@ -2302,7 +2302,7 @@
   }
   @media (max-width: 639px) {
     /* A stay's two months stack on a phone, each as wide as the column,
-       instead of widening the page (M50 J8b). */
+       instead of widening the page. */
     .hl-jr-cal .hl-cal__months {
       flex-wrap: wrap;
     }

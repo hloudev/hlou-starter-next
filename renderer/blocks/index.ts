@@ -82,7 +82,7 @@ export const BLOCK_KEYS = [
   'choiceCards',
   'steps',
   'summary',
-  // booking (Hlou Journeys, decision 372): the « Réservation » shelf
+  // booking (Hlou Journeys): the « Réservation » shelf
   'bookingSearch',
   'unitTypeList',
   'unitTypeDetail',

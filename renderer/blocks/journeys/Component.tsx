@@ -68,7 +68,7 @@ const ICONS: Record<JourneysKind, JourneysIconName[]> = {
 /** The blocks that open with the preview ribbon on a preview build (JD 13L). */
 const RIBBON: ReadonlySet<JourneysKind> = new Set(['search', 'checkout', 'confirmation']);
 
-/** The blocks drawn from the snapshot's offer until `GET /offer` answers (M50 J8b). */
+/** The blocks drawn from the snapshot's offer until `GET /offer` answers. */
 const FIRST_PAINT: ReadonlySet<JourneysKind> = new Set([
   'unitList',
   'unitDetail',
@@ -116,7 +116,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * The snapshot's offer for this block (`{ $journeys }`, M50 J8b), as the
+ * The snapshot's offer for this block (`{ $journeys }`), as the
  * island's first paint and photos: what `SiteRender` (or the canvas) put in
  * the metadata, read in the page's locale. Nothing for a kind that draws
  * neither, or a site whose snapshot carries no offer.
@@ -153,7 +153,7 @@ function snapshotOffer(
 /* -------------------------------------------------------------------------- */
 
 /**
- * The preview build's ribbon (decision 377, JD 13L): Hlou's sandbox stripe,
+ * The preview build's ribbon: Hlou's sandbox stripe,
  * the one colour outside the site's tokens a Journeys block may draw, because
  * a production build never shows it. Static: no script.
  */
