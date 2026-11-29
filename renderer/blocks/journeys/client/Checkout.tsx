@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { ReactElement, ReactNode } from 'react';
-import type { CheckoutAnswer, Offer, Quote, Selection } from '../api';
+import type { CheckoutAnswer, Offer, OfferExtra, Quote, Selection } from '../api';
 import type { View } from './shared';
 import { ConfirmationView } from './Confirmation';
 import { quoteLines } from './Details';
@@ -101,6 +101,23 @@ function selectionOf(query: URLSearchParams | null): Selection | null {
     };
   }
   return null;
+}
+
+/**
+ * The extras ticked, as the API takes them. A per-person extra with no cap (half board,
+ * `maxQty` unset) is for the whole party: it goes without `qty`, so the server counts the
+ * stay's guests. Sending the box's `1` priced half board for one person (M50 Z1). A capped
+ * one keeps the number chosen (the server refuses a party above its cap).
+ */
+export function extraChoices(
+  ticked: Record<string, number>,
+  offerExtras: readonly Pick<OfferExtra, 'id' | 'pricingUnit' | 'maxQty'>[]
+): Array<{ extraId: string; qty?: number }> {
+  return Object.entries(ticked).map(([extraId, qty]) => {
+    const extra = offerExtras.find((entry) => entry.id === extraId);
+    const perPerson = extra?.pricingUnit === 'person' || extra?.pricingUnit === 'person_night';
+    return perPerson && extra?.maxQty === null ? { extraId } : { extraId, qty };
+  });
 }
 
 /** What each way to pay takes now. */
@@ -222,8 +239,8 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const experience = offer?.experiences.find((entry) => entry.id === experienceId);
   const request = (unit ?? experience)?.bookingMode === 'request';
   const extraList = useMemo(
-    () => Object.entries(extras).map(([extraId, qty]) => ({ extraId, qty })),
-    [extras]
+    () => extraChoices(extras, offer?.extras ?? []),
+    [extras, offer?.extras]
   );
 
   /* Hold the nights (or seats) as the page opens, and again on demand. */
