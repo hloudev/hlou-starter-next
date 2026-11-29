@@ -343,6 +343,8 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   /* The live hold, given back when the selection changes (`replaces`, decision 379). */
   const holdRef = useRef<string | null>(null);
+  /* What the live hold holds (`selectionKey`'s shape): the checkout waits until it matches. */
+  const heldKey = useRef('');
   const queue = useRef<Promise<void>>(Promise.resolve());
   const [extras, setExtras] = useState<Record<string, number>>({});
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -386,8 +388,11 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const hold = useCallback(
     (next: Selection) => {
       if (!target) return;
+      const key = JSON.stringify([next.stays, next.seats]);
       queue.current = queue.current.then(async () => {
         const replaces = holdRef.current;
+        /* Already held as asked (the checkout flushed it before the timer fired). */
+        if (replaces && heldKey.current === key) return;
         if (!replaces) setPhase({ kind: 'loading' });
         try {
           const held = await postBooking<{ holdId: string; expiresAt: string }>(target, 'holds', {
@@ -396,6 +401,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
             ...(replaces ? { replaces } : {}),
           });
           holdRef.current = held.holdId;
+          heldKey.current = key;
           setPhase({ kind: 'ready', holdId: held.holdId, expiresAt: held.expiresAt });
         } catch (error) {
           const code = errorCode(error);
@@ -407,6 +413,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
             return;
           }
           holdRef.current = null;
+          heldKey.current = '';
           if (code === BOOKING_ERRORS.holdExpired) {
             setPhase({ kind: 'expired' });
           } else if (code === BOOKING_ERRORS.unavailable) {
@@ -611,9 +618,18 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
       .filter(Boolean)
       .join('\n');
     const confirmation = new URL(hrefWith(view.hrefs.confirmation, {}), window.location.href);
+    /* A change the steppers have not re-held yet (an experience just added): hold it now,
+       and wait for every hold in flight, so the checkout names the hold it sends. */
+    if (selection && heldKey.current !== selectionKey) hold(selection);
+    await queue.current;
+    const holdId = holdRef.current;
+    if (!holdId || heldKey.current !== selectionKey) {
+      setBusy(false);
+      return;
+    }
     try {
       const answer = await postBooking<CheckoutAnswer>(target, 'checkout', {
-        holdId: phase.holdId,
+        holdId,
         stays: selection.stays,
         seats: selection.seats,
         extras: extraList,
