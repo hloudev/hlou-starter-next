@@ -76,7 +76,7 @@ export type JourneysMessages = {
   childPrice: string;
   /** `{under}`: a quote line's children (« −12 ans »). */
   childTag: string;
-  /** « Ajouter une expérience »: the stay checkout's step. */
+  /** « Ajouter une activité »: the stay checkout's step. */
   stepExperience: string;
   experienceLead: string;
   experienceRemove: string;
@@ -222,7 +222,7 @@ const FR: JourneysMessages = {
   childrenUnder: 'Enfants (moins de {under} ans)',
   childPrice: 'Enfant (−{under} ans) : {amount}',
   childTag: '−{under} ans',
-  stepExperience: 'Ajouter une expérience',
+  stepExperience: 'Ajouter une activité',
   experienceLead: 'Pendant votre séjour, réservée et payée avec lui.',
   experienceRemove: 'Retirer',
   experienceFull: 'Plus de place pour {name} à cette heure-là.',
@@ -279,7 +279,7 @@ const FR: JourneysMessages = {
   rehold: 'Reprendre ces dates',
   error: 'Quelque chose n’a pas marché. Rien n’a été débité.',
   retry: 'Réessayer',
-  nothingChosen: 'Choisissez d’abord un hébergement ou une sortie.',
+  nothingChosen: 'Choisissez d’abord un hébergement ou une activité.',
   goneTitle: 'Ces dates viennent de partir.',
   goneLead:
     'Quelqu’un a réservé la dernière place pendant que vous choisissiez. Rien n’a été débité.',
@@ -366,7 +366,7 @@ const EN: JourneysMessages = {
   childrenUnder: 'Children (under {under})',
   childPrice: 'Child (under {under}): {amount}',
   childTag: 'under {under}',
-  stepExperience: 'Add an experience',
+  stepExperience: 'Add an activity',
   experienceLead: 'During your stay, booked and paid with it.',
   experienceRemove: 'Remove',
   experienceFull: 'No seat left on {name} at that time.',
@@ -423,7 +423,7 @@ const EN: JourneysMessages = {
   rehold: 'Hold these dates again',
   error: 'Something went wrong. Nothing was charged.',
   retry: 'Try again',
-  nothingChosen: 'Choose a stay or an outing first.',
+  nothingChosen: 'Choose a stay or an activity first.',
   goneTitle: 'Those dates were just taken.',
   goneLead: 'Someone booked the last place while you were choosing. Nothing was charged.',
   goneTry: 'These dates are free:',
@@ -533,8 +533,8 @@ const AR: JourneysMessages = {
   childrenUnder: 'الأطفال (أقل من {under} سنة)',
   childPrice: 'طفل (أقل من {under} سنة): {amount}',
   childTag: 'أقل من {under} سنة',
-  stepExperience: 'أضف تجربة',
-  experienceLead: 'خلال إقامتك، تُحجز وتُدفع معها.',
+  stepExperience: 'أضف نشاطًا',
+  experienceLead: 'خلال إقامتك، يُحجز ويُدفع معها.',
   experienceRemove: 'إزالة',
   experienceFull: 'لا مكان متبقٍ في {name} في ذلك الموعد.',
   duration: '{h} س',
@@ -590,7 +590,7 @@ const AR: JourneysMessages = {
   rehold: 'احجز هذه التواريخ من جديد',
   error: 'حدث خطأ. لم يُخصم شيء.',
   retry: 'إعادة المحاولة',
-  nothingChosen: 'اختر إقامة أو رحلة أولًا.',
+  nothingChosen: 'اختر إقامة أو نشاطًا أولًا.',
   goneTitle: 'حُجزت هذه التواريخ للتو.',
   goneLead: 'حجز أحدهم آخر مكان بينما كنت تختار. لم يُخصم شيء.',
   goneTry: 'هذه التواريخ متاحة:',
