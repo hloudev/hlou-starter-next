@@ -43,7 +43,7 @@ import { clock, dayRange, dayWeek, departureTime, fill, plural, shiftDay } from 
 /*                                    TYPES                                   */
 /* -------------------------------------------------------------------------- */
 
-type PayChoice = 'deposit' | 'full' | 'at_property' | 'bank_transfer';
+export type PayChoice = 'deposit' | 'full' | 'at_property' | 'bank_transfer';
 
 type Phase =
   | { kind: 'loading' }
@@ -182,10 +182,26 @@ export function extraChoices(
 }
 
 /** What each way to pay takes now. */
-function chargedNow(choice: PayChoice, quote: Quote): number {
+function chargedNow(choice: PayChoice, quote: Pick<Quote, 'totalMinor' | 'deposit'>): number {
   if (choice === 'full') return quote.totalMinor;
   if (choice === 'at_property') return 0;
   return Math.min(quote.deposit.amountMinor, quote.totalMinor);
+}
+
+/** What a way to pay settles, shown on its card: paying at the property settles the whole
+ *  stay there, never « 0 » (what it takes now is in the summary). */
+export function settledBy(choice: PayChoice, quote: Pick<Quote, 'totalMinor' | 'deposit'>): number {
+  return choice === 'at_property' ? quote.totalMinor : chargedNow(choice, quote);
+}
+
+/** The conditions the guest agrees to. When paying at the property is the only way, no
+ *  deposit is taken, so the deposit rule is not one of them. */
+export function conditionsOf<P extends { kind: string }>(
+  policies: readonly P[],
+  choices: readonly PayChoice[]
+): P[] {
+  const noDeposit = choices.length > 0 && choices.every((option) => option === 'at_property');
+  return policies.filter((policy) => !(noDeposit && policy.kind === 'deposit'));
 }
 
 /** Dates gone, with the free ones nearby the API names. */
@@ -965,7 +981,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
         </Section>
 
         <Section n={steps.policies} title={m.stepPolicies}>
-          {offer.policies.map((policy) => (
+          {conditionsOf(offer.policies, choices).map((policy) => (
             <p key={policy.kind} className="hl-jr-soft">
               {policy.text}
             </p>
@@ -987,7 +1003,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
           <Section n={steps.pay} title={m.stepPay}>
             <div className="hl-jr-grid2" role="radiogroup" aria-label={m.stepPay}>
               {choices.map((option) => {
-                const amount = chargedNow(option, quote);
+                const amount = settledBy(option, quote);
                 const title =
                   option === 'deposit'
                     ? fill(m.payDeposit, { percent: depositPercent })
