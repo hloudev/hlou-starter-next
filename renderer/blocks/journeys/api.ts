@@ -72,6 +72,15 @@ export type OfferProperty = {
   /** The oldest age that counts as a child (11: « moins de 12 ans »). */
   childMaxAge?: number;
   paymentMethods: PaymentMethod[];
+  /** The checkout asks the guest's nationality (decision 385); absent: it does. */
+  askNationality?: boolean;
+};
+
+/** A term the selection shows (decision 384), labelled by item when its items differ. */
+export type Term = {
+  kind: 'cancellation' | 'deposit' | 'children' | 'house';
+  text: string;
+  items: string[] | null;
 };
 
 export type Offer = {
@@ -196,6 +205,7 @@ export const BOOKING_ERRORS = {
   notOpen: 'APP_ERR_JOURNEYS_NOT_OPEN',
   closed: 'APP_ERR_JOURNEYS_CLOSED',
   unavailable: 'APP_ERR_JOURNEYS_UNAVAILABLE',
+  termsNotAccepted: 'APP_ERR_JOURNEYS_TERMS_NOT_ACCEPTED',
 } as const;
 
 /** The token a confirmation page reads (`?booking=`), and the failed return's flag. */

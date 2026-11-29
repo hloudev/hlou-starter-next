@@ -2165,6 +2165,7 @@
     grid-column: 1 / -1;
   }
   .hl-jr-input input,
+  .hl-jr-input select,
   .hl-jr-input textarea {
     inline-size: 100%;
     padding: 0;

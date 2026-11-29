@@ -14,6 +14,7 @@ import type {
   OfferExtra,
   Quote,
   Selection,
+  Term,
 } from '../api';
 import type { View } from './shared';
 import { ConfirmationView } from './Confirmation';
@@ -36,6 +37,7 @@ import {
   useQuery,
 } from './shared';
 
+import { COUNTRY_CODES, countryFlag, countryName } from '../../../contracts/country-format';
 import { BOOKING_ERRORS, BOOKING_PARAM, BookingApiError, getBooking, postBooking } from '../api';
 import { clock, dayRange, dayWeek, departureTime, fill, plural, shiftDay } from '../format';
 
@@ -71,6 +73,8 @@ type Guest = {
   phone: string;
   arrivalTime: string;
   message: string;
+  /** ISO-2, or empty. */
+  nationality: string;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -83,6 +87,7 @@ const HOLD_WARNING_MINUTES = 3;
 const REHOLD_DELAY_MS = 350;
 const TICK_MS = 15_000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const WALL_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /* -------------------------------------------------------------------------- */
 /*                                   HELPERS                                  */
@@ -202,6 +207,27 @@ export function conditionsOf<P extends { kind: string }>(
 ): P[] {
   const noDeposit = choices.length > 0 && choices.every((option) => option === 'at_property');
   return policies.filter((policy) => !(noDeposit && policy.kind === 'deposit'));
+}
+
+/**
+ * The terms the checkout shows (decision 384): the server's for the selection; an API
+ * from before it, which names none, gets the offer's policies as before.
+ */
+export function termsOf(
+  answer: { terms?: Term[] } | null,
+  policies: ReadonlyArray<{ kind: Term['kind']; text: string }>,
+  choices: readonly PayChoice[]
+): Term[] {
+  if (answer?.terms) return answer.terms;
+  return conditionsOf(policies, choices).map((policy) => ({ ...policy, items: null }));
+}
+
+/** Every country, named in the page's language and sorted, its flag first. */
+function countryChoices(locale: string): Array<{ code: string; label: string }> {
+  const collator = new Intl.Collator(locale);
+  return COUNTRY_CODES.map((code) => ({ code, name: countryName(code, locale) }))
+    .sort((a, b) => collator.compare(a.name, b.name))
+    .map(({ code, name }) => ({ code, label: `${countryFlag(code)} ${name}` }));
 }
 
 /** Dates gone, with the free ones nearby the API names. */
@@ -372,7 +398,10 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     phone: '',
     arrivalTime: '',
     message: '',
+    nationality: '',
   });
+  /* The server's answer on the terms (decision 384); `undefined` from an older API. */
+  const [quoteTerms, setQuoteTerms] = useState<Term[] | undefined>(undefined);
   const [agree, setAgree] = useState(false);
   const [choice, setChoice] = useState<PayChoice | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -482,19 +511,32 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     };
   }, [target, offer, stayRange]);
 
-  /* The server's price for the selection and the extras picked. */
+  /* The server's price for the selection, the extras picked and the guest's nationality
+     (the tourist tax, decision 385), with the terms it shows (decision 384). */
+  const nationality = guest.nationality;
   useEffect(() => {
     if (!target || !selectionKey || offer?.bookings !== 'open') return;
     const [stays, seats] = JSON.parse(selectionKey) as [Selection['stays'], Selection['seats']];
     let live = true;
-    postBooking<{ quote: Quote }>(target, 'quote', { stays, seats, extras: extraList }).then(
-      (data) => live && setQuote(data.quote),
+    postBooking<{ quote: Quote; terms?: Term[] }>(target, 'quote', {
+      stays,
+      seats,
+      extras: extraList,
+      locale,
+      ...(nationality ? { nationality } : {}),
+    }).then(
+      (data) => {
+        if (!live) return;
+        setQuote(data.quote);
+        setQuoteTerms(data.terms);
+      },
       () => live && setQuote(null)
     );
     return () => {
       live = false;
     };
-  }, [target, selectionKey, extraList, offer?.bookings]);
+  }, [target, selectionKey, extraList, offer?.bookings, nationality, locale]);
+  const countries = useMemo(() => countryChoices(locale), [locale]);
 
   /* The hold's clock: the last minutes, then « no longer held ». */
   const expiresAt = phase.kind === 'ready' ? phase.expiresAt : null;
@@ -590,6 +632,11 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
       ];
   const picked: PayChoice | null =
     choice && choices.includes(choice) ? choice : (choices[0] ?? null);
+  const terms = termsOf(
+    quoteTerms === undefined ? null : { terms: quoteTerms },
+    offer.policies,
+    choices
+  );
   const now = quote && picked ? chargedNow(picked, quote) : 0;
   const later = quote ? quote.totalMinor - now : 0;
   const cta = request
@@ -619,7 +666,8 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     if (!guest.firstName.trim()) found.firstName = m.required;
     if (!guest.lastName.trim()) found.lastName = m.required;
     if (!EMAIL.test(guest.email.trim())) found.email = guest.email ? m.invalidEmail : m.required;
-    if (!agree) found.agree = m.required;
+    /* The box is there, and needed, only when terms are shown (decision 384). */
+    if (terms.length > 0 && !agree) found.agree = m.required;
     setErrors(found);
     if (Object.keys(found).length > 0) {
       document.getElementById(`${view.id}-${Object.keys(found)[0]}`)?.focus();
@@ -627,12 +675,9 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     }
     setBusy(true);
     setProblem('');
-    const note = [
-      guest.arrivalTime.trim() ? `${m.arrivalTime} : ${guest.arrivalTime.trim()}` : '',
-      guest.message.trim(),
-    ]
-      .filter(Boolean)
-      .join('\n');
+    /* The arrival time travels on its own, apart from the guest's words. */
+    const note = guest.message.trim();
+    const arrivalTime = WALL_TIME.test(guest.arrivalTime.trim()) ? guest.arrivalTime.trim() : '';
     const confirmation = new URL(hrefWith(view.hrefs.confirmation, {}), window.location.href);
     /* A change the steppers have not re-held yet (an experience just added): hold it now,
        and wait for every hold in flight, so the checkout names the hold it sends. */
@@ -656,10 +701,12 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
           ...(guest.phone.trim()
             ? { phone: guest.phone.trim(), whatsapp: guest.phone.trim() }
             : {}),
+          ...(guest.nationality ? { nationality: guest.nationality } : {}),
         },
         ...(note ? { guestNote: note } : {}),
+        ...(stay && arrivalTime ? { arrivalTime } : {}),
         locale,
-        acceptPolicies: true,
+        ...(terms.length > 0 ? { acceptPolicies: agree } : {}),
         payment:
           picked === 'at_property' || picked === 'bank_transfer'
             ? { method: picked, amount: 'deposit' }
@@ -692,6 +739,11 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
         if (selection) hold(selection);
       } else if (code === BOOKING_ERRORS.unavailable) {
         setPhase(goneOf(details));
+      } else if (code === BOOKING_ERRORS.termsNotAccepted) {
+        /* Terms the page did not show (changed meanwhile): show them, and ask. */
+        if (details && Array.isArray(details.terms)) setQuoteTerms(details.terms as Term[]);
+        setAgree(false);
+        setErrors((all) => ({ ...all, agree: m.required }));
       } else {
         setProblem(m.error);
       }
@@ -701,6 +753,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   };
 
   const lines = quote ? quoteLines(view, offer, quote) : [];
+  const askNationality = offer.property.askNationality !== false;
   const set = (key: keyof Guest) => (value: string) => setGuest((g) => ({ ...g, [key]: value }));
   const fieldId = (key: string) => `${view.id}-${key}`;
   const offerExtras = request || !stay ? [] : offer.extras;
@@ -714,7 +767,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     extras: stay ? step++ : 0,
     experience: showExperiences ? step++ : 0,
     details: step++,
-    policies: step++,
+    policies: terms.length > 0 ? step++ : 0,
     pay: step++,
   };
 
@@ -969,6 +1022,30 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
                 type="time"
               />
             ) : null}
+            {askNationality ? (
+              <div className="hl-jr-input">
+                <label className="hl-jr-label" htmlFor={fieldId('nationality')}>
+                  {m.nationality}
+                </label>
+                <select
+                  id={fieldId('nationality')}
+                  value={guest.nationality}
+                  autoComplete="country"
+                  aria-describedby={`${fieldId('nationality')}-hint`}
+                  onChange={(event) => set('nationality')(event.target.value)}
+                >
+                  <option value="" />
+                  {countries.map((country) => (
+                    <option key={country.code} value={country.code}>
+                      {country.label}
+                    </option>
+                  ))}
+                </select>
+                <p id={`${fieldId('nationality')}-hint`} className="hl-jr-soft">
+                  {m.nationalityHint}
+                </p>
+              </div>
+            ) : null}
             <Field
               id={fieldId('message')}
               label={m.message}
@@ -980,24 +1057,27 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
           </div>
         </Section>
 
-        <Section n={steps.policies} title={m.stepPolicies}>
-          {conditionsOf(offer.policies, choices).map((policy) => (
-            <p key={policy.kind} className="hl-jr-soft">
-              {policy.text}
-            </p>
-          ))}
-          <label className="hl-jr-check">
-            <input
-              id={fieldId('agree')}
-              type="checkbox"
-              checked={agree}
-              aria-invalid={errors.agree ? true : undefined}
-              onChange={(event) => setAgree(event.target.checked)}
-            />
-            <span>{m.agree}</span>
-          </label>
-          {errors.agree ? <p className="hl-jr-error">{errors.agree}</p> : null}
-        </Section>
+        {terms.length > 0 ? (
+          <Section n={steps.policies} title={m.stepPolicies}>
+            {terms.map((term, index) => (
+              <p key={`${term.kind}-${index}`} className="hl-jr-soft">
+                {term.items?.length ? <b>{`${term.items.join(', ')} · `}</b> : null}
+                {term.text}
+              </p>
+            ))}
+            <label className="hl-jr-check">
+              <input
+                id={fieldId('agree')}
+                type="checkbox"
+                checked={agree}
+                aria-invalid={errors.agree ? true : undefined}
+                onChange={(event) => setAgree(event.target.checked)}
+              />
+              <span>{m.agree}</span>
+            </label>
+            {errors.agree ? <p className="hl-jr-error">{errors.agree}</p> : null}
+          </Section>
+        ) : null}
 
         {request || !quote ? null : (
           <Section n={steps.pay} title={m.stepPay}>

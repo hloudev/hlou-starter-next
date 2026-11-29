@@ -102,6 +102,9 @@ export type JourneysMessages = {
   phone: string;
   arrivalTime: string;
   message: string;
+  /** The guest's nationality (decision 385): the tourist tax reads it. */
+  nationality: string;
+  nationalityHint: string;
   agree: string;
   required: string;
   invalidEmail: string;
@@ -243,7 +246,9 @@ const FR: JourneysMessages = {
   phone: 'Téléphone (WhatsApp)',
   arrivalTime: 'Heure d’arrivée prévue',
   message: 'Un mot pour nous',
-  agree: 'J’accepte les conditions d’annulation et le règlement intérieur.',
+  nationality: 'Nationalité',
+  nationalityHint: 'Pour la taxe de séjour.',
+  agree: 'J’accepte ces conditions.',
   required: 'À remplir',
   invalidEmail: 'Adresse e-mail invalide',
   payDeposit: 'Acompte de {percent} %',
@@ -385,7 +390,9 @@ const EN: JourneysMessages = {
   phone: 'Phone (WhatsApp)',
   arrivalTime: 'Expected arrival time',
   message: 'A note for us',
-  agree: 'I accept the cancellation policy and the house rules.',
+  nationality: 'Nationality',
+  nationalityHint: 'For the tourist tax.',
+  agree: 'I accept these terms.',
   required: 'Required',
   invalidEmail: 'Invalid email address',
   payDeposit: '{percent}% deposit',
@@ -550,7 +557,9 @@ const AR: JourneysMessages = {
   phone: 'الهاتف (واتساب)',
   arrivalTime: 'ساعة الوصول المتوقعة',
   message: 'كلمة لنا',
-  agree: 'أوافق على شروط الإلغاء والنظام الداخلي.',
+  nationality: 'الجنسية',
+  nationalityHint: 'من أجل ضريبة الإقامة.',
+  agree: 'أوافق على هذه الشروط.',
   required: 'مطلوب',
   invalidEmail: 'عنوان بريد إلكتروني غير صالح',
   payDeposit: 'عربون {percent}٪',
