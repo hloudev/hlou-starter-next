@@ -11,6 +11,7 @@ import {
   HEX_COLOUR,
   IMAGE_RENDITION_LADDER,
   isRecord,
+  JOURNEYS_SOURCES,
   MEDIA_RENDITION_PRESETS,
   SITE_SCHEME_KEY,
   THEME_ROLE_KEY,
@@ -28,6 +29,7 @@ export {
   isFontFamilyName,
   isFormRef,
   isHexColour,
+  isJourneysRef,
   isRecordRef,
   isResolvedCollection,
   isResolvedForm,
@@ -35,12 +37,14 @@ export {
   isSlotRef,
   isStateRef,
   isThemeRoleKey,
+  JOURNEYS_SOURCES,
   MEDIA_RENDITION_PRESETS,
   SITE_SCHEME_KEY,
   SITE_THEME_TYPOGRAPHY_KEYS,
+  verticalData,
   VIDEO_RENDITION_LADDER,
 } from './guards';
-export type { MediaRenditionPreset } from './guards';
+export type { JourneysSource, MediaRenditionPreset, VerticalSnapshot } from './guards';
 
 /* The share-facts shape is a contract both audit sources write. */
 export { headTagsToFacts, shareFactsSchema } from '../site/facts';
@@ -614,6 +618,15 @@ export type FormRef = z.infer<typeof formRefSchema>;
 export const recordRefSchema = z.object({ $record: z.string().min(1) });
 export type RecordRef = z.infer<typeof recordRefSchema>;
 
+/**
+ * A block prop fed by the site's Hlou Journeys offer (decision 365, M50 J8b):
+ * the unit types, outings, extras or the property the snapshot carries under
+ * `verticals.journeys`, read-only. `resolveDoc` turns it into a resolved
+ * collection, so a list block draws it as it draws records.
+ */
+export const journeysRefSchema = z.object({ $journeys: z.enum(JOURNEYS_SOURCES) });
+export type JourneysRef = z.infer<typeof journeysRefSchema>;
+
 export type Bound<T> = T | SlotRef | RecordRef;
 
 /**
@@ -749,6 +762,15 @@ export const longTextSchema = z.string().meta({ hl: 'longtext' } satisfies Bound
 export const collectionSourceSchema = collectionRefSchema.meta({
   hl: 'collection',
 } satisfies BoundMeta);
+
+/**
+ * A list's source: a collection, or the site's Journeys offer (`{ $journeys }`,
+ * M50 J8b). The inspector edits the collection half; the Journeys half is
+ * written by the seed, the agent or a template.
+ */
+export const listSourceSchema = z
+  .union([collectionRefSchema, journeysRefSchema])
+  .meta({ hl: 'collection' } satisfies BoundMeta);
 
 export const formSourceSchema = formRefSchema.meta({ hl: 'form' } satisfies BoundMeta);
 
@@ -936,6 +958,12 @@ export const siteSettingsSchema = z.object({
 });
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 
+/** One vertical's part of a snapshot: `VerticalSnapshot` (`guards.ts`). */
+export const verticalSnapshotSchema = z.object({
+  data: z.unknown(),
+  preview: z.unknown().optional(),
+});
+
 /**
  * What the renderer draws a site from: version 2 only.
  * Pages carry flat documents (`doc`); `components` (Header, Footer,
@@ -970,6 +998,14 @@ export const siteSnapshotSchema = z.object({
    *  187: `/cours/`, `/about.html`). Written by the builder, never stored in a
    *  version: a link to one stays unprefixed. */
   legacyPaths: z.array(z.string()).optional(),
+  /**
+   * What the verticals a site runs contribute (M50 J8b), by vertical: Hlou
+   * Journeys' offer under `journeys`, read by `{ $journeys }` and the booking
+   * blocks' first paint. Each vertical validated its own part; the renderer
+   * narrows what it reads. Absent on a site with none, and on a version frozen
+   * before the seam.
+   */
+  verticals: z.record(z.string(), verticalSnapshotSchema).optional(),
   generatedAt: z.iso.datetime({ offset: true }),
 });
 export type SiteSnapshot = z.infer<typeof siteSnapshotSchema>;
@@ -1093,10 +1129,9 @@ const isLiveRecord = (record: RecordDoc) => (record.environment ?? 'production')
  *
  * Order is kept: the reader froze the records in the order the site shows.
  */
-export function snapshotForEnvironment<T extends Pick<SiteSnapshot, 'records'>>(
-  snapshot: T,
-  environment: RecordEnvironment
-): T {
+export function snapshotForEnvironment<
+  T extends Pick<SiteSnapshot, 'records'> & Partial<Pick<SiteSnapshot, 'verticals'>>,
+>(snapshot: T, environment: RecordEnvironment): T {
   const records: SiteSnapshot['records'] = {};
   for (const [key, rows] of Object.entries(snapshot.records)) {
     if (environment === 'production') {
@@ -1110,7 +1145,16 @@ export function snapshotForEnvironment<T extends Pick<SiteSnapshot, 'records'>>(
       (row) => isLiveRecord(row) || !(row.slug && liveSlugs.has(row.slug))
     );
   }
-  return { ...snapshot, records };
+  if (!snapshot.verticals) return { ...snapshot, records };
+  /* A vertical's part keeps the one environment too (M50 J8b): production
+     never sees a draft offer; a preview shows its own when it has one. */
+  const verticals: NonNullable<SiteSnapshot['verticals']> = {};
+  for (const [key, entry] of Object.entries(snapshot.verticals)) {
+    verticals[key] = {
+      data: environment === 'preview' && entry.preview !== undefined ? entry.preview : entry.data,
+    };
+  }
+  return { ...snapshot, records, verticals };
 }
 
 /* -------------------------------------------------------------------------- */

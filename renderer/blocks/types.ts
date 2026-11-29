@@ -99,6 +99,13 @@ export const THEME_METADATA_KEY = 'hlTheme';
 /** Where `SiteRender` puts `snapshot.settings.attribution` — only outside the
  *  canvas, and only when the badge is on. Absent = no badge. */
 export const ATTRIBUTION_METADATA_KEY = 'hlAttribution';
+/** Where `SiteRender` (and the Design canvas) put `snapshot.media`, keyed by
+ *  asset id: fonts resolve a custom face from it (`config`), and the booking
+ *  blocks their photos. */
+export const SITE_MEDIA_METADATA_KEY = 'hlSiteMedia';
+/** Where `SiteRender` puts `snapshot.verticals` (M50 J8b): the Journeys
+ *  booking blocks draw their first paint and photos from it. Absent = none. */
+export const SITE_VERTICALS_METADATA_KEY = 'hlVerticals';
 /** The node id of the Footer block whose legal row carries the badge
  *  (`attributionFooter`). Absent with the badge on = `SiteRoot`'s own row. */
 export const ATTRIBUTION_FOOTER_METADATA_KEY = 'hlAttributionFooter';

@@ -14,6 +14,7 @@ import {
   ATTRIBUTION_FOOTER_METADATA_KEY,
   ATTRIBUTION_METADATA_KEY,
   readRenderContext,
+  SITE_MEDIA_METADATA_KEY,
   THEME_METADATA_KEY,
 } from '../blocks/types';
 
@@ -35,13 +36,17 @@ export type SiteConfigOptions = {
   fieldOverrides?: Partial<Record<CustomFieldKind, CustomFieldRenderer>>;
 };
 
-/* Declared beside the render context, so a block can read them too. */
-export { ATTRIBUTION_FOOTER_METADATA_KEY, ATTRIBUTION_METADATA_KEY, THEME_METADATA_KEY };
-/** Where `SiteRender` (and the Design canvas) put `snapshot.media` — the same
- *  map a resolved `ResolvedMedia` prop's `url` already comes from, keyed by
- *  asset id, read here to resolve a `source: 'custom'` font role's `assetId`
- *  into a URL (`fontFaceCss`'s `resolveAssetUrl`). */
-export const SITE_MEDIA_METADATA_KEY = 'hlSiteMedia';
+/* Declared beside the render context, so a block can read them too.
+   `SITE_MEDIA_METADATA_KEY`: `snapshot.media` — the same map a resolved
+   `ResolvedMedia` prop's `url` already comes from, read here to resolve a
+   `source: 'custom'` font role's `assetId` into a URL (`fontFaceCss`'s
+   `resolveAssetUrl`). */
+export {
+  ATTRIBUTION_FOOTER_METADATA_KEY,
+  ATTRIBUTION_METADATA_KEY,
+  SITE_MEDIA_METADATA_KEY,
+  THEME_METADATA_KEY,
+};
 
 /* -------------------------------------------------------------------------- */
 /*                                   HELPERS                                  */

@@ -5,6 +5,7 @@
 import type {
   CollectionRef,
   FormRef,
+  JourneysRef,
   RecordRef,
   ResolvedCollection,
   ResolvedForm,
@@ -112,6 +113,46 @@ export function isRecordRef(value: unknown): value is RecordRef {
 
 export function isStateRef(value: unknown): value is StateRef {
   return isRecord(value) && typeof value.$state === 'string';
+}
+
+/**
+ * What a `{ $journeys }` binding reads (decision 365, M50 J8b): the Hlou Journeys
+ * offer the site snapshot carries (`snapshot.verticals.journeys`), read-only.
+ */
+export const JOURNEYS_SOURCES = ['unitTypes', 'experiences', 'extras', 'property'] as const;
+export type JourneysSource = (typeof JOURNEYS_SOURCES)[number];
+
+export function isJourneysRef(value: unknown): value is JourneysRef {
+  return (
+    isRecord(value) &&
+    typeof value.$journeys === 'string' &&
+    (JOURNEYS_SOURCES as readonly string[]).includes(value.$journeys)
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                 VERTICALS                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A vertical's part of a site snapshot (`snapshot.verticals[key]`, M50 J8b): `data`
+ * is what a production site shows; `preview`, when it differs, what a preview
+ * build, the canvas and the draft view show (drafts too, decision 377). A version
+ * is frozen once and promoted unchanged, so it holds both, and whoever builds or
+ * serves it keeps one (`snapshotForEnvironment`).
+ */
+export type VerticalSnapshot = { data?: unknown; preview?: unknown };
+
+/**
+ * A vertical's data as this snapshot shows it: the preview's on an unfiltered
+ * snapshot (the canvas, a draft), else the production one. `undefined` for a
+ * vertical the site does not run, or a version frozen before the seam.
+ */
+export function verticalData(verticals: unknown, key: string): unknown {
+  if (!isRecord(verticals)) return undefined;
+  const entry = verticals[key];
+  if (!isRecord(entry)) return undefined;
+  return entry.preview ?? entry.data;
 }
 
 /* -------------------------------------------------------------------------- */

@@ -9,7 +9,7 @@ import type { PageDocV2, RecordDoc, SiteSnapshot } from '../contracts';
 import type { PageDocument } from '../doc/schema';
 import type { ScopeSnapshot } from '../state/schema';
 import { Island } from './island';
-import { RENDER_CONTEXT_METADATA_KEY } from '../blocks/types';
+import { RENDER_CONTEXT_METADATA_KEY, SITE_VERTICALS_METADATA_KEY } from '../blocks/types';
 
 import {
   ATTRIBUTION_FOOTER_METADATA_KEY,
@@ -226,6 +226,8 @@ export function SiteRender({
       [RENDER_CONTEXT_METADATA_KEY]: context,
       [THEME_METADATA_KEY]: snapshot.theme,
       [SITE_MEDIA_METADATA_KEY]: snapshot.media,
+      /* A vertical's part (M50 J8b): the booking blocks' first paint and photos. */
+      ...(snapshot.verticals ? { [SITE_VERTICALS_METADATA_KEY]: snapshot.verticals } : {}),
       ...(showAttribution ? { [ATTRIBUTION_METADATA_KEY]: attribution } : {}),
       ...(footer ? { [ATTRIBUTION_FOOTER_METADATA_KEY]: footer.id } : {}),
     },

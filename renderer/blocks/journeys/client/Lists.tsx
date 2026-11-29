@@ -12,10 +12,10 @@ import { SearchView } from './Search';
 import {
   hrefWith,
   Icon,
-  MediaFill,
   ModeTag,
   moneyOf,
   Pending,
+  Photo,
   Problem,
   searchOf,
   searchParams,
@@ -104,7 +104,7 @@ function UnitRow({
   const nights = search ? plural(result?.quote?.stays[0]?.nights ?? 0, m.nights, locale) : '';
   return (
     <article className={off ? 'hl-jr-result hl-jr-result--off' : 'hl-jr-result'}>
-      <MediaFill className="hl-jr-result__media" />
+      <Photo view={view} id={unit.id} className="hl-jr-result__media" />
       <div className="hl-jr-result__body">
         <ModeTag view={view} mode={mode} />
         <h3 className="hl-jr-h3">{unit.name}</h3>
@@ -188,7 +188,7 @@ function ExperienceRow({
 }): ReactElement {
   return (
     <article className="hl-jr-result hl-jr-result--outing">
-      <MediaFill className="hl-jr-result__media" />
+      <Photo view={view} id={experience.id} className="hl-jr-result__media" />
       <div className="hl-jr-result__body">
         <ModeTag view={view} mode={experience.bookingMode} />
         <h3 className="hl-jr-h3">{experience.name}</h3>
@@ -256,7 +256,7 @@ export function UnitListView({ view }: { view: View }): ReactElement {
     };
   }, [view.target, key, locale]);
 
-  if (!view.target) return <Pending rows={3} />;
+  if (!view.target && !offer) return <Pending rows={3} />;
   if (failed) return <Problem view={view} text={m.error} />;
   if (!offer || (search && answer.key !== key)) return <Pending rows={3} />;
   if (offer.bookings !== 'open') return <StateCard view={view} offer={offer} />;

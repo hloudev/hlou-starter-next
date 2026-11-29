@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import type { BoundMeta, FieldType, ResolvedCollection } from '../../contracts';
 
-import { boundSchema, collectionSourceSchema, floatingSlotSchema } from '../../contracts';
+import { boundSchema, floatingSlotSchema, listSourceSchema } from '../../contracts';
 import { styleProps } from '../style-props';
 
 /** What a click on the canvas can pick inside a listing — each styleable. */
@@ -49,7 +49,8 @@ export const listingMappingSchema = z.object({
 });
 
 export const listingsSchema = z.object({
-  source: collectionSourceSchema.nullable(),
+  /** A collection, or the site's Journeys offer (`{ $journeys: 'unitTypes' }`, M50 J8b). */
+  source: listSourceSchema.nullable(),
   title: boundSchema(z.string()),
   layout: z.enum(['grid', 'rows', 'carousel']),
   limit: z.number().int().min(3).max(12),

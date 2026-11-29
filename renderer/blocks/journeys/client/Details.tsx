@@ -14,10 +14,10 @@ import { GuestsField } from './Search';
 import {
   hrefWith,
   Icon,
-  MediaFill,
   ModeTag,
   moneyOf,
   Pending,
+  Photo,
   Problem,
   searchOf,
   searchParams,
@@ -99,15 +99,23 @@ export function quoteLines(view: View, offer: Offer, quote: Quote): Line[] {
 /*                                 COMPONENTS                                 */
 /* -------------------------------------------------------------------------- */
 
-/** The gallery: one large frame and two small ones, the site's media fill until photos reach it. */
-function Gallery({ small = 2 }: { small?: number }): ReactElement {
+/** The gallery: one large photo and two small ones (the site's media fill where it has none). */
+function Gallery({
+  view,
+  id,
+  small = 2,
+}: {
+  view: View;
+  id: string;
+  small?: number;
+}): ReactElement {
   return (
     <div className="hl-jr-gallery">
-      <MediaFill className="hl-jr-gallery__main" />
+      <Photo view={view} id={id} className="hl-jr-gallery__main" />
       {small > 0 ? (
         <div className="hl-jr-gallery__side">
           {Array.from({ length: small }, (_, index) => (
-            <MediaFill key={index} />
+            <Photo key={index} view={view} id={id} index={index + 1} />
           ))}
         </div>
       ) : null}
@@ -316,7 +324,7 @@ export function UnitDetailView({ view }: { view: View }): ReactElement {
   );
   return (
     <div className="hl-jr-detail">
-      <Gallery />
+      <Gallery view={view} id={unit.id} />
       {offer.bookings === 'open' ? (
         <StayPicker view={view} offer={offer} unit={unit}>
           {text}
@@ -390,7 +398,7 @@ export function ExperienceDetailView({ view }: { view: View }): ReactElement {
 
   return (
     <div className="hl-jr-detail">
-      <Gallery small={0} />
+      <Gallery view={view} id={experience.id} small={0} />
       <div className="hl-jr-detail__grid">
         <div className="hl-jr-detail__main">
           <ModeTag view={view} mode={experience.bookingMode} />

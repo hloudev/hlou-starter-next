@@ -15,9 +15,9 @@ import {
   guestsText,
   hrefWith,
   Icon,
-  MediaFill,
   moneyOf,
   Pending,
+  Photo,
   Problem,
   searchOf,
   searchParams,
@@ -559,7 +559,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
 
         <Section n={1} title={m.stepStay}>
           <div className="hl-jr-card hl-jr-staycard">
-            <MediaFill className="hl-jr-staycard__media" />
+            <Photo view={view} id={unit?.id ?? experience?.id} className="hl-jr-staycard__media" />
             <div>
               <b className="hl-jr-h3">{unit?.name ?? experience?.name}</b>
               <p className="hl-jr-soft">

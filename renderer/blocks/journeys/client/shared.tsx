@@ -119,12 +119,14 @@ export function whatsappHref(phone: string | null): string | null {
 
 /**
  * The site's offer (`GET /offer`), shared by every Journeys block on the
- * page. `offer` stays `null` without an endpoint (the canvas) and while it
- * loads; `failed` when it could not be read.
+ * page. It starts from the snapshot's offer when the block has one (`first`,
+ * M50 J8b) — names, photos, « à partir de » — and the API's answer replaces
+ * it. Without either it stays `null` (the canvas, while it loads); `failed`
+ * when the API could not be read.
  */
 export function useOffer(view: View): { offer: Offer | null; failed: boolean } {
   const [state, setState] = useState<{ offer: Offer | null; failed: boolean }>({
-    offer: null,
+    offer: view.first ?? null,
     failed: false,
   });
   const { target, locale } = view;
@@ -170,9 +172,34 @@ export function ModeTag({ view, mode }: { view: View; mode: BookingMode }): Reac
   );
 }
 
-/** Where a photo goes: the site's media fill until the offer's media reach the site. */
-export function MediaFill({ className = '' }: { className?: string }): ReactElement {
-  return <div className={`hl-jr-media ${className}`} aria-hidden="true" />;
+/**
+ * An entry's photo (`index` of its own, from the site's library through the
+ * snapshot, M50 J8b), or the site's media fill where it has none.
+ */
+export function Photo({
+  view,
+  id,
+  index = 0,
+  className = '',
+}: {
+  view: View;
+  id: string | undefined;
+  index?: number;
+  className?: string;
+}): ReactElement {
+  const photo = id ? view.photos?.[id]?.[index] : undefined;
+  if (!photo) return <div className={`hl-jr-media ${className}`} aria-hidden="true" />;
+  return (
+    <img
+      className={`hl-jr-media ${className}`}
+      src={photo.src}
+      srcSet={photo.srcSet}
+      sizes={photo.sizes}
+      alt={photo.alt}
+      loading="lazy"
+      decoding="async"
+    />
+  );
 }
 
 /** A busy line the size of a row: what a block draws while it reads the API. */

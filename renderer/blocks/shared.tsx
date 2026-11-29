@@ -6,6 +6,7 @@ import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import type {
   Bound,
   CollectionRef,
+  JourneysRef,
   ResolvedCollection,
   ResolvedMedia,
   ResolvedRecord,
@@ -259,7 +260,9 @@ export function literalMedia(value: unknown): ResolvedMedia | null {
   return isResolvedMedia(value) ? value : null;
 }
 
-export function collectionOf(value: CollectionRef | ResolvedCollection | null | undefined) {
+export function collectionOf(
+  value: CollectionRef | JourneysRef | ResolvedCollection | null | undefined
+) {
   return isResolvedCollection(value) ? value : null;
 }
 

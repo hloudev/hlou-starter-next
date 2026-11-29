@@ -3,6 +3,7 @@
 /* -------------------------------------------------------------------------- */
 
 import type { ReactElement } from 'react';
+import type { MediaDoc } from '../../contracts';
 import type { BlockProps } from '../types';
 import type {
   JourneysHrefs,
@@ -12,7 +13,10 @@ import type {
 } from './island-props';
 import { journeysLayoutStyle } from './layout';
 import { journeysMessages } from './messages';
+import { journeysFirstPaint, readJourneysSnapshot } from './snapshot';
+import { SITE_MEDIA_METADATA_KEY, SITE_VERTICALS_METADATA_KEY } from '../types';
 
+import { verticalData } from '../../contracts/guards';
 import { Island } from '../../render/island';
 import { stateMessages } from '../../site/messages';
 import { firstDayOfWeek } from '../../widgets/calendar/locale';
@@ -64,6 +68,25 @@ const ICONS: Record<JourneysKind, JourneysIconName[]> = {
 /** The blocks that open with the preview ribbon on a preview build (JD 13L). */
 const RIBBON: ReadonlySet<JourneysKind> = new Set(['search', 'checkout', 'confirmation']);
 
+/** The blocks drawn from the snapshot's offer until `GET /offer` answers (M50 J8b). */
+const FIRST_PAINT: ReadonlySet<JourneysKind> = new Set([
+  'unitList',
+  'unitDetail',
+  'experienceList',
+  'experienceDetail',
+  'priceFrom',
+  'directions',
+]);
+
+/** The blocks that draw the offer's photos. */
+const PHOTOS: ReadonlySet<JourneysKind> = new Set([
+  'unitList',
+  'unitDetail',
+  'experienceList',
+  'experienceDetail',
+  'checkout',
+]);
+
 /* -------------------------------------------------------------------------- */
 /*                                    TYPES                                   */
 /* -------------------------------------------------------------------------- */
@@ -84,6 +107,46 @@ type ShellProps = {
   showSearch?: boolean;
   showExperiences?: boolean;
 };
+
+/* -------------------------------------------------------------------------- */
+/*                                   HELPERS                                  */
+/* -------------------------------------------------------------------------- */
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * The snapshot's offer for this block (`{ $journeys }`, M50 J8b), as the
+ * island's first paint and photos: what `SiteRender` (or the canvas) put in
+ * the metadata, read in the page's locale. Nothing for a kind that draws
+ * neither, or a site whose snapshot carries no offer.
+ */
+function snapshotOffer(
+  puck: unknown,
+  kind: JourneysKind,
+  locale: string,
+  preview: boolean
+): Pick<JourneysIslandProps, 'first' | 'photos'> {
+  if (!FIRST_PAINT.has(kind) && !PHOTOS.has(kind)) return {};
+  const metadata = isRecord(puck) && isRecord(puck.metadata) ? puck.metadata : {};
+  const data = readJourneysSnapshot(
+    verticalData(metadata[SITE_VERTICALS_METADATA_KEY], 'journeys')
+  );
+  if (!data) return {};
+  const media = metadata[SITE_MEDIA_METADATA_KEY];
+  const painted = journeysFirstPaint(data, {
+    locale,
+    source: '',
+    media: isRecord(media) ? (media as Record<string, MediaDoc>) : {},
+    environment: preview ? 'preview' : 'production',
+  });
+  return {
+    ...(FIRST_PAINT.has(kind) ? { first: painted.offer } : {}),
+    ...(PHOTOS.has(kind) && Object.keys(painted.photos).length > 0
+      ? { photos: painted.photos }
+      : {}),
+  };
+}
 
 /* -------------------------------------------------------------------------- */
 /*                                 COMPONENTS                                 */
@@ -149,6 +212,7 @@ export function JourneysShell({
     ...(props.experienceId ? { experienceId: props.experienceId } : {}),
     ...(props.showSearch !== undefined ? { showSearch: props.showSearch } : {}),
     ...(props.showExperiences !== undefined ? { showExperiences: props.showExperiences } : {}),
+    ...snapshotOffer(props.puck, kind, context.locale, Boolean(context.formBuildId) || canvas),
   };
   const ribbon = RIBBON.has(kind) && island.buildId !== undefined;
   return (
