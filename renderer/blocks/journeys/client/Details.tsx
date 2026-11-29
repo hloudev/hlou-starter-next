@@ -22,7 +22,7 @@ import {
   searchOf,
   searchParams,
   StateCard,
-  Stepper,
+  StepRow,
   useOffer,
   useQuery,
 } from './shared';
@@ -38,16 +38,41 @@ import { dayWeek, departureTime, fill, plural, shiftDay } from '../format';
 /** How far ahead an outing's departures are listed. */
 const DEPARTURE_DAYS = 14;
 
+/** The cut-off when the API names none (the children policy's default: « moins de 12 ans »). */
+const DEFAULT_CHILD_MAX_AGE = 11;
+
 /* -------------------------------------------------------------------------- */
 /*                                   HELPERS                                  */
 /* -------------------------------------------------------------------------- */
 
 type Line = { label: string; amountMinor: number };
 
+/** « moins de 12 ans »: the property's child cut-off plus one (decision 378). */
+export function childUnder(offer: Offer): number {
+  return (offer.property.childMaxAge ?? DEFAULT_CHILD_MAX_AGE) + 1;
+}
+
+/**
+ * Children as a seat request carries them (decisions 378, 379): a count is enough
+ * with one cut-off, so each child goes as the cut-off's age.
+ */
+export function childAgesFor(count: number, offer: Offer): number[] {
+  const age = offer.property.childMaxAge ?? DEFAULT_CHILD_MAX_AGE;
+  return Array.from({ length: Math.max(0, Math.min(20, Math.round(count))) }, () => age);
+}
+
+/** What a child pays on an outing: the adult price less « Tarif enfant », half up. */
+export function childSeatMinor(adultMinor: number, discountPercent: number | null | undefined) {
+  if (!discountPercent || discountPercent <= 0) return adultMinor;
+  const kept = Math.max(0, 100 - Math.min(100, discountPercent));
+  return Math.floor((adultMinor * kept * 2 + 100) / 200);
+}
+
 /**
  * A quote's lines as the guest reads them: the nights of each stay in one
- * line (« Tente Dune · 2 nuits »), each extra and outing by name, the taxes.
- * A zero line (VAT included) is left out.
+ * line (« Tente Dune · 2 nuits »), each extra and outing by name — an outing's
+ * adults and children apart (« Méharée · 1 enfant (−12 ans) », decision 378) —
+ * and the taxes. A zero line (VAT included) is left out.
  */
 export function quoteLines(view: View, offer: Offer, quote: Quote): Line[] {
   const { messages: m, locale } = view;
@@ -75,11 +100,17 @@ export function quoteLines(view: View, offer: Offer, quote: Quote): Line[] {
     } else if (line.kind === 'extra') {
       out.push({ label: name(offer.extras, line.params.extraId), amountMinor: line.amountMinor });
     } else if (line.kind === 'seat') {
-      const participants = Number(line.params.participants) || line.quantity;
-      out.push({
-        label: `${name(offer.experiences, line.params.experienceId)} × ${participants}`,
-        amountMinor: line.amountMinor,
-      });
+      const experience = name(offer.experiences, line.params.experienceId);
+      const party = line.ref?.party;
+      const count = Number(line.params.count) || line.quantity;
+      const under = Number(line.params.under) || childUnder(offer);
+      const label =
+        party === 'child'
+          ? `${experience} · ${plural(count, m.children, locale)} (${fill(m.childTag, { under })})`
+          : party === 'adult'
+            ? `${experience} · ${plural(count, m.adults, locale)}`
+            : `${experience} × ${Number(line.params.participants) || line.quantity}`;
+      out.push({ label, amountMinor: line.amountMinor });
     } else {
       out.push({
         label: line.key.endsWith('touristTax')
@@ -368,6 +399,7 @@ export function ExperienceDetailView({ view }: { view: View }): ReactElement {
   const [departures, setDepartures] = useState<Departure[] | null>(null);
   const [chosen, setChosen] = useState('');
   const [adults, setAdults] = useState(2);
+  const [kids, setKids] = useState(0);
   const today = view.today ?? new Date().toISOString().slice(0, 10);
   const experienceId = experience?.id ?? '';
 
@@ -395,6 +427,18 @@ export function ExperienceDetailView({ view }: { view: View }): ReactElement {
   if (!experience) return <Problem view={view} text={m.nothingChosen} />;
   const departure = departures?.find((entry) => entry.id === chosen) ?? null;
   const open = offer.bookings === 'open';
+  const seatsMax = Math.max(
+    1,
+    Math.min(experience.capacity, departure?.seatsLeft ?? experience.capacity)
+  );
+  const under = childUnder(offer);
+  const money = moneyOf(view, offer.property.currency);
+  const discounted =
+    experience.pricingMode === 'per_person' &&
+    experience.priceFrom &&
+    experience.childDiscountPercent
+      ? childSeatMinor(experience.priceFrom.amountMinor, experience.childDiscountPercent)
+      : null;
 
   return (
     <div className="hl-jr-detail">
@@ -462,20 +506,28 @@ export function ExperienceDetailView({ view }: { view: View }): ReactElement {
                 {priceFromText(view, offer, experience.priceFrom, 'outing')}
               </p>
             ) : null}
-            <div className="hl-jr-pop__row">
-              <span>{m.participants}</span>
-              <Stepper
-                view={view}
-                label={m.participants}
-                value={adults}
-                min={1}
-                max={Math.max(
-                  1,
-                  Math.min(experience.capacity, departure?.seatsLeft ?? experience.capacity)
-                )}
-                onChange={setAdults}
-              />
-            </div>
+            {discounted !== null ? (
+              <p className="hl-jr-soft">
+                {fill(m.childPrice, { under, amount: money(discounted) })}
+              </p>
+            ) : null}
+            {/* Adults and children (decision 378): a child is under the property's cut-off. */}
+            <StepRow
+              view={view}
+              label={m.adultsLabel}
+              value={adults}
+              min={1}
+              max={Math.max(1, seatsMax - kids)}
+              onChange={setAdults}
+            />
+            <StepRow
+              view={view}
+              label={fill(m.childrenUnder, { under })}
+              value={kids}
+              min={0}
+              max={Math.max(0, seatsMax - adults)}
+              onChange={setKids}
+            />
             <a
               className="hl-jr-btn hl-jr-btn--wide"
               aria-disabled={!departure || undefined}
@@ -486,6 +538,7 @@ export function ExperienceDetailView({ view }: { view: View }): ReactElement {
                       departure: departure.id,
                       date: departure.localDate,
                       adults,
+                      ...(kids > 0 ? { kids } : {}),
                     })
                   : undefined
               }

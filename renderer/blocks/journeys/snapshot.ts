@@ -46,6 +46,8 @@ export type JourneysSnapshotProperty = {
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
+  /** The oldest age that counts as a child (decision 378); absent before F4. */
+  childMaxAge?: number;
 };
 
 export type JourneysSnapshotUnitType = {
@@ -74,6 +76,8 @@ export type JourneysSnapshotExperience = {
   pricingMode: 'per_person' | 'per_group';
   bookingMode: 'instant' | 'request';
   meetingPoint: string | null;
+  /** « Tarif enfant » in percent, `null` when off (decision 378); absent before F4. */
+  childDiscountPercent?: number | null;
   mediaIds: string[];
   priceFrom: PriceFrom | null;
 };
@@ -361,6 +365,7 @@ export function journeysFirstPaint(
       pricingMode: experience.pricingMode,
       bookingMode: experience.bookingMode,
       meetingPoint: experience.meetingPoint,
+      childDiscountPercent: experience.childDiscountPercent ?? null,
       mediaIds: experience.mediaIds,
       priceFrom: experience.priceFrom,
     };
@@ -382,6 +387,7 @@ export function journeysFirstPaint(
         phone: property.phone,
         whatsapp: property.whatsapp,
         email: property.email,
+        ...(property.childMaxAge !== undefined ? { childMaxAge: property.childMaxAge } : {}),
         paymentMethods: [],
       },
       unitTypes,

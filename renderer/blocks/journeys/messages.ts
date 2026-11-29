@@ -70,6 +70,18 @@ export type JourneysMessages = {
   departures: string;
   full: string;
   participants: string;
+  /** `{under}`: the property's child cut-off (« moins de 12 ans »), decision 378. */
+  childrenUnder: string;
+  /** « Enfant (−12 ans) : 22,500 TND »: `{under}`, `{amount}`. */
+  childPrice: string;
+  /** `{under}`: a quote line's children (« −12 ans »). */
+  childTag: string;
+  /** « Ajouter une expérience » (decision 379): the stay checkout's step. */
+  stepExperience: string;
+  experienceLead: string;
+  experienceRemove: string;
+  /** The seat just went: `{name}`. */
+  experienceFull: string;
   duration: string;
   durationMinutes: string;
   meetingPoint: string;
@@ -204,6 +216,13 @@ const FR: JourneysMessages = {
   departures: 'Départs',
   full: 'Complet',
   participants: 'Participants',
+  childrenUnder: 'Enfants (moins de {under} ans)',
+  childPrice: 'Enfant (−{under} ans) : {amount}',
+  childTag: '−{under} ans',
+  stepExperience: 'Ajouter une expérience',
+  experienceLead: 'Pendant votre séjour, réservée et payée avec lui.',
+  experienceRemove: 'Retirer',
+  experienceFull: 'Plus de place pour {name} à cette heure-là.',
   duration: '{h} h',
   durationMinutes: '{h} h {m}',
   meetingPoint: 'Rendez-vous',
@@ -339,6 +358,13 @@ const EN: JourneysMessages = {
   departures: 'Departures',
   full: 'Full',
   participants: 'Participants',
+  childrenUnder: 'Children (under {under})',
+  childPrice: 'Child (under {under}): {amount}',
+  childTag: 'under {under}',
+  stepExperience: 'Add an experience',
+  experienceLead: 'During your stay, booked and paid with it.',
+  experienceRemove: 'Remove',
+  experienceFull: 'No seat left on {name} at that time.',
   duration: '{h} h',
   durationMinutes: '{h} h {m}',
   meetingPoint: 'Meeting point',
@@ -497,6 +523,13 @@ const AR: JourneysMessages = {
   departures: 'المواعيد',
   full: 'مكتمل',
   participants: 'المشاركون',
+  childrenUnder: 'الأطفال (أقل من {under} سنة)',
+  childPrice: 'طفل (أقل من {under} سنة): {amount}',
+  childTag: 'أقل من {under} سنة',
+  stepExperience: 'أضف تجربة',
+  experienceLead: 'خلال إقامتك، تُحجز وتُدفع معها.',
+  experienceRemove: 'إزالة',
+  experienceFull: 'لا مكان متبقٍ في {name} في ذلك الموعد.',
   duration: '{h} س',
   durationMinutes: '{h} س {m} د',
   meetingPoint: 'نقطة اللقاء',

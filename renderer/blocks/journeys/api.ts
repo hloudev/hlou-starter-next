@@ -42,6 +42,8 @@ export type OfferExperience = {
   pricingMode: 'per_person' | 'per_group';
   bookingMode: BookingMode;
   meetingPoint: string | null;
+  /** « Tarif enfant »: a child's discount in percent, `null` when off (decision 378). */
+  childDiscountPercent?: number | null;
   mediaIds: string[];
   priceFrom: PriceFrom | null;
 };
@@ -67,6 +69,8 @@ export type OfferProperty = {
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
+  /** The oldest age that counts as a child (11: « moins de 12 ans », decision 378). */
+  childMaxAge?: number;
   paymentMethods: PaymentMethod[];
 };
 
@@ -153,7 +157,7 @@ export type Payment = {
 
 export type CheckoutAnswer = { token: string; booking: Booking; payment: Payment };
 
-/** The selection a checkout carries: one stay, or seats on one departure. */
+/** The selection a checkout carries: one stay (and an experience during it), or seats on one departure. */
 export type Selection = {
   stays: Array<{
     unitTypeId: string;

@@ -272,6 +272,35 @@ export function Stepper({
   );
 }
 
+/** A labelled −/+ row: the guests' popover, an outing's adults and children. */
+export function StepRow({
+  view,
+  label,
+  hint,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  view: View;
+  label: string;
+  hint?: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (value: number) => void;
+}): ReactElement {
+  return (
+    <div className="hl-jr-pop__row">
+      <span>
+        {label}
+        {hint ? <small>{hint}</small> : null}
+      </span>
+      <Stepper view={view} label={label} value={value} min={min} max={max} onChange={onChange} />
+    </div>
+  );
+}
+
 /**
  * The booking block on a production site that takes no bookings
  * (decision 377, JD 13J / 13K): « Réservations bientôt ouvertes » while the

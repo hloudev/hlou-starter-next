@@ -15,7 +15,7 @@ import {
   searchOf,
   searchParams,
   StateCard,
-  Stepper,
+  StepRow,
   useOffer,
   useQuery,
 } from './shared';
@@ -79,31 +79,23 @@ export function GuestsField({
         aria-label={m.guests}
         className="hl-jr-pop"
       >
-        <div className="hl-jr-pop__row">
-          <span>{m.adultsLabel}</span>
-          <Stepper
-            view={view}
-            label={m.adultsLabel}
-            value={adults}
-            min={1}
-            max={MAX_ADULTS}
-            onChange={(next) => onChange(next, childAges)}
-          />
-        </div>
-        <div className="hl-jr-pop__row">
-          <span>
-            {m.childrenLabel}
-            <small>{m.childrenHint}</small>
-          </span>
-          <Stepper
-            view={view}
-            label={m.childrenLabel}
-            value={childAges.length}
-            min={0}
-            max={MAX_CHILDREN}
-            onChange={setChildren}
-          />
-        </div>
+        <StepRow
+          view={view}
+          label={m.adultsLabel}
+          value={adults}
+          min={1}
+          max={MAX_ADULTS}
+          onChange={(next) => onChange(next, childAges)}
+        />
+        <StepRow
+          view={view}
+          label={m.childrenLabel}
+          hint={m.childrenHint}
+          value={childAges.length}
+          min={0}
+          max={MAX_CHILDREN}
+          onChange={setChildren}
+        />
         {childAges.map((age, index) => (
           <label key={index} className="hl-jr-pop__row">
             <span>{fill(m.childAge, { n: index + 1 })}</span>

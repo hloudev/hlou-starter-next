@@ -3,13 +3,21 @@
 /* -------------------------------------------------------------------------- */
 /*                                DEPENDENCIES                                */
 /* -------------------------------------------------------------------------- */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ReactElement, ReactNode } from 'react';
-import type { CheckoutAnswer, Offer, OfferExtra, Quote, Selection } from '../api';
+import type {
+  CheckoutAnswer,
+  Departure,
+  Offer,
+  OfferExperience,
+  OfferExtra,
+  Quote,
+  Selection,
+} from '../api';
 import type { View } from './shared';
 import { ConfirmationView } from './Confirmation';
-import { quoteLines } from './Details';
+import { childAgesFor, childUnder, quoteLines } from './Details';
 import {
   agesOf,
   guestsText,
@@ -23,12 +31,13 @@ import {
   searchParams,
   StateCard,
   Stepper,
+  StepRow,
   useOffer,
   useQuery,
 } from './shared';
 
-import { BOOKING_ERRORS, BOOKING_PARAM, BookingApiError, postBooking } from '../api';
-import { clock, dayRange, dayWeek, fill, plural } from '../format';
+import { BOOKING_ERRORS, BOOKING_PARAM, BookingApiError, getBooking, postBooking } from '../api';
+import { clock, dayRange, dayWeek, departureTime, fill, plural, shiftDay } from '../format';
 
 /* -------------------------------------------------------------------------- */
 /*                                    TYPES                                   */
@@ -43,6 +52,17 @@ type Phase =
   | { kind: 'expired' }
   | { kind: 'failed' }
   | { kind: 'handoff'; link: string; amountMinor: number };
+
+/** An experience added to the stay (decision 379): its departure and who goes. */
+type Added = {
+  experienceId: string;
+  departureId: string;
+  adults: number;
+  children: number;
+};
+
+/** A departure the stay's checkout offers, with its experience. */
+type Offered = Departure & { experience: OfferExperience };
 
 type Guest = {
   firstName: string;
@@ -59,6 +79,8 @@ type Guest = {
 
 /** The hold's last minutes, said in `--site-error` (JD answer 7). */
 const HOLD_WARNING_MINUTES = 3;
+/** A stepper's clicks settle before the hold is taken again. */
+const REHOLD_DELAY_MS = 350;
 const TICK_MS = 15_000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -66,8 +88,11 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /*                                   HELPERS                                  */
 /* -------------------------------------------------------------------------- */
 
-/** The selection the query names: a stay (`unit`, dates, guests) or seats (`departure`, `adults`). */
-function selectionOf(query: URLSearchParams | null): Selection | null {
+/**
+ * The selection the query names: a stay (`unit`, dates, guests) or seats (`departure`,
+ * `adults`, `kids`: children counted, each as the property's child cut-off, decision 378).
+ */
+function selectionOf(query: URLSearchParams | null, offer: Offer | null): Selection | null {
   if (!query) return null;
   const unit = query.get('unit');
   const search = searchOf(query);
@@ -94,13 +119,49 @@ function selectionOf(query: URLSearchParams | null): Selection | null {
         {
           departureId: departure,
           adults: Math.min(100, Math.max(1, Number(query.get('adults')) || 1)),
-          childAges: agesOf(query.get('children')),
+          childAges:
+            query.get('kids') && offer
+              ? childAgesFor(Number(query.get('kids')) || 0, offer)
+              : agesOf(query.get('children')),
         },
       ],
       extras: [],
     };
   }
   return null;
+}
+
+/**
+ * A per-person extra's first number when ticked (decision 380): the party, never above
+ * its cap; anything else starts at one.
+ */
+export function initialExtraQty(
+  extra: Pick<OfferExtra, 'pricingUnit' | 'maxQty'>,
+  party: number
+): number {
+  const perPerson = extra.pricingUnit === 'person' || extra.pricingUnit === 'person_night';
+  if (!perPerson || extra.maxQty === null) return 1;
+  return Math.max(1, Math.min(extra.maxQty, party));
+}
+
+/** The stay's selection with the experience added to it (decision 379). */
+export function withExperience(
+  selection: Selection,
+  added: Added | null,
+  childAges: (count: number) => number[]
+): Selection {
+  if (!added || selection.stays.length === 0) return selection;
+  return {
+    ...selection,
+    seats: [
+      ...selection.seats,
+      {
+        departureId: added.departureId,
+        adults: added.adults,
+        childAges: childAges(added.children),
+      },
+    ],
+  };
 }
 
 /**
@@ -127,6 +188,17 @@ function chargedNow(choice: PayChoice, quote: Quote): number {
   return Math.min(quote.deposit.amountMinor, quote.totalMinor);
 }
 
+/** Dates gone, with the free ones nearby the API names. */
+function goneOf(details: Record<string, unknown> | null): Phase {
+  const alternatives = details?.alternatives;
+  return {
+    kind: 'gone',
+    alternatives: Array.isArray(alternatives)
+      ? (alternatives as Array<{ checkIn: string; checkOut: string }>)
+      : [],
+  };
+}
+
 function errorCode(error: unknown): string {
   return error instanceof BookingApiError ? error.code : 'NETWORK';
 }
@@ -134,6 +206,52 @@ function errorCode(error: unknown): string {
 /* -------------------------------------------------------------------------- */
 /*                                 COMPONENTS                                 */
 /* -------------------------------------------------------------------------- */
+
+/**
+ * Who goes on the experience added to the stay (decisions 378, 379): adults and
+ * children under the property's cut-off, the stay's party to start with, within the
+ * seats the departure has left.
+ */
+function ExperienceParty({
+  view,
+  added,
+  under,
+  room,
+  onChange,
+  onRemove,
+}: {
+  view: View;
+  added: Added;
+  under: number;
+  room: number;
+  onChange: (next: Added) => void;
+  onRemove: () => void;
+}): ReactElement {
+  const { messages: m } = view;
+  return (
+    <div className="hl-jr-grid2">
+      <StepRow
+        view={view}
+        label={m.adultsLabel}
+        value={added.adults}
+        min={1}
+        max={Math.max(1, room - added.children)}
+        onChange={(adults) => onChange({ ...added, adults })}
+      />
+      <StepRow
+        view={view}
+        label={fill(m.childrenUnder, { under })}
+        value={added.children}
+        min={0}
+        max={Math.max(0, room - added.adults)}
+        onChange={(children) => onChange({ ...added, children })}
+      />
+      <button type="button" className="hl-jr-link" onClick={onRemove}>
+        {m.experienceRemove}
+      </button>
+    </div>
+  );
+}
 
 /** A numbered section of the one-page checkout (« 01 Le séjour »). */
 function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
@@ -211,11 +329,21 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const { offer, failed } = useOffer(view);
   const query = useQuery();
   const queryText = query?.toString() ?? null;
-  const selection = useMemo(
-    () => selectionOf(queryText === null ? null : new URLSearchParams(queryText)),
-    [queryText]
+  const base = useMemo(
+    () => selectionOf(queryText === null ? null : new URLSearchParams(queryText), offer),
+    [queryText, offer]
   );
+  const [added, setAdded] = useState<Added | null>(null);
+  const selection = useMemo(
+    () => (base && offer ? withExperience(base, added, (n) => childAgesFor(n, offer)) : base),
+    [base, added, offer]
+  );
+  const selectionKey = selection ? JSON.stringify([selection.stays, selection.seats]) : '';
+  const [offered, setOffered] = useState<Offered[] | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
+  /* The live hold, given back when the selection changes (`replaces`, decision 379). */
+  const holdRef = useRef<string | null>(null);
+  const queue = useRef<Promise<void>>(Promise.resolve());
   const [extras, setExtras] = useState<Record<string, number>>({});
   const [quote, setQuote] = useState<Quote | null>(null);
   const [changed, setChanged] = useState(false);
@@ -232,60 +360,118 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  /* The experience whose seats went while it was being added (its name). */
+  const [seatGone, setSeatGone] = useState('');
+  const addedName = useRef('');
   const [clockNow, setClockNow] = useState(() => Date.now());
 
   const unit = offer?.unitTypes.find((entry) => entry.id === selection?.stays[0]?.unitTypeId);
   const experienceId = query?.get('experience') ?? '';
   const experience = offer?.experiences.find((entry) => entry.id === experienceId);
-  const request = (unit ?? experience)?.bookingMode === 'request';
+  const addedExperience = offer?.experiences.find((entry) => entry.id === added?.experienceId);
+  /* Either part on request makes the whole booking a request (decision 379). */
+  const request =
+    (unit ?? experience)?.bookingMode === 'request' || addedExperience?.bookingMode === 'request';
   const extraList = useMemo(
     () => extraChoices(extras, offer?.extras ?? []),
     [extras, offer?.extras]
   );
 
-  /* Hold the nights (or seats) as the page opens, and again on demand. */
-  const hold = useCallback(async () => {
-    if (!target || !selection) return;
-    setPhase({ kind: 'loading' });
-    try {
-      const held = await postBooking<{ holdId: string; expiresAt: string }>(target, 'holds', {
-        stays: selection.stays,
-        seats: selection.seats,
+  /*
+   * Hold the nights (or seats) as the page opens, again on demand, and again when an
+   * experience joins the stay: the live hold is given back in the same call
+   * (`replaces`), so the nights are never free in between and the time stays the same.
+   * Calls run one after another, each with the hold the last one left.
+   */
+  const hold = useCallback(
+    (next: Selection) => {
+      if (!target) return;
+      queue.current = queue.current.then(async () => {
+        const replaces = holdRef.current;
+        if (!replaces) setPhase({ kind: 'loading' });
+        try {
+          const held = await postBooking<{ holdId: string; expiresAt: string }>(target, 'holds', {
+            stays: next.stays,
+            seats: next.seats,
+            ...(replaces ? { replaces } : {}),
+          });
+          holdRef.current = held.holdId;
+          setPhase({ kind: 'ready', holdId: held.holdId, expiresAt: held.expiresAt });
+        } catch (error) {
+          const code = errorCode(error);
+          const details = error instanceof BookingApiError ? error.details : null;
+          if (replaces && code === BOOKING_ERRORS.unavailable && details?.departureId) {
+            /* The experience's seats went; the stay's hold still stands. */
+            setAdded(null);
+            setSeatGone(addedName.current);
+            return;
+          }
+          holdRef.current = null;
+          if (code === BOOKING_ERRORS.holdExpired) {
+            setPhase({ kind: 'expired' });
+          } else if (code === BOOKING_ERRORS.unavailable) {
+            setPhase(goneOf(details));
+          } else {
+            setPhase({ kind: 'failed' });
+          }
+        }
       });
-      setPhase({ kind: 'ready', holdId: held.holdId, expiresAt: held.expiresAt });
-    } catch (error) {
-      if (errorCode(error) === BOOKING_ERRORS.unavailable) {
-        const details = error instanceof BookingApiError ? error.details : null;
-        const alternatives = Array.isArray(details?.alternatives)
-          ? (details.alternatives as Array<{ checkIn: string; checkOut: string }>)
-          : [];
-        setPhase({ kind: 'gone', alternatives });
-      } else {
-        setPhase({ kind: 'failed' });
-      }
-    }
-  }, [target, selection]);
+    },
+    [target]
+  );
 
   useEffect(() => {
-    if (offer?.bookings === 'open' && selection) void hold();
-  }, [offer?.bookings, selection, hold]);
+    if (offer?.bookings !== 'open' || !selectionKey) return;
+    const next = selection;
+    if (!next) return;
+    /* The first hold at once; a change once the steppers settle. */
+    const timer = window.setTimeout(() => hold(next), holdRef.current ? REHOLD_DELAY_MS : 0);
+    return () => window.clearTimeout(timer);
+  }, [offer?.bookings, selectionKey, hold]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* The experiences leaving during the stay, with seats left (decision 379). */
+  const stayRange = base?.stays[0] ? `${base.stays[0].checkIn}|${base.stays[0].checkOut}` : '';
+  useEffect(() => {
+    if (!target || !offer || offer.bookings !== 'open' || !stayRange) return;
+    const [checkIn, checkOut] = stayRange.split('|') as [string, string];
+    let live = true;
+    void Promise.all(
+      offer.experiences.map((entry) =>
+        getBooking<{ departures: Departure[] }>(target, `experiences/${entry.id}/departures`, {
+          from: checkIn,
+          to: shiftDay(checkOut, 1),
+        }).then(
+          (data) => data.departures.map((row) => ({ ...row, experience: entry })),
+          () => [] as Offered[]
+        )
+      )
+    ).then((lists) => {
+      if (!live) return;
+      setOffered(
+        lists
+          .flat()
+          .filter((row) => row.seatsLeft > 0)
+          .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [target, offer, stayRange]);
 
   /* The server's price for the selection and the extras picked. */
   useEffect(() => {
-    if (!target || !selection || offer?.bookings !== 'open') return;
+    if (!target || !selectionKey || offer?.bookings !== 'open') return;
+    const [stays, seats] = JSON.parse(selectionKey) as [Selection['stays'], Selection['seats']];
     let live = true;
-    postBooking<{ quote: Quote }>(target, 'quote', {
-      stays: selection.stays,
-      seats: selection.seats,
-      extras: extraList,
-    }).then(
+    postBooking<{ quote: Quote }>(target, 'quote', { stays, seats, extras: extraList }).then(
       (data) => live && setQuote(data.quote),
       () => live && setQuote(null)
     );
     return () => {
       live = false;
     };
-  }, [target, selection, extraList, offer?.bookings]);
+  }, [target, selectionKey, extraList, offer?.bookings]);
 
   /* The hold's clock: the last minutes, then « no longer held ». */
   const expiresAt = phase.kind === 'ready' ? phase.expiresAt : null;
@@ -293,8 +479,10 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     if (!expiresAt) return;
     const timer = window.setInterval(() => {
       const tick = Date.now();
-      if (tick >= Date.parse(expiresAt)) setPhase({ kind: 'expired' });
-      else setClockNow(tick);
+      if (tick >= Date.parse(expiresAt)) {
+        holdRef.current = null;
+        setPhase({ kind: 'expired' });
+      } else setClockNow(tick);
     }, TICK_MS);
     return () => window.clearInterval(timer);
   }, [expiresAt]);
@@ -466,16 +654,12 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
         setQuote(details.quote as Quote);
         setChanged(true);
       } else if (code === BOOKING_ERRORS.holdExpired) {
+        holdRef.current = null;
         setPhase({ kind: 'expired' });
       } else if (code === BOOKING_ERRORS.holdMismatch) {
-        void hold();
+        if (selection) hold(selection);
       } else if (code === BOOKING_ERRORS.unavailable) {
-        setPhase({
-          kind: 'gone',
-          alternatives: Array.isArray(details?.alternatives)
-            ? (details.alternatives as Array<{ checkIn: string; checkOut: string }>)
-            : [],
-        });
+        setPhase(goneOf(details));
       } else {
         setProblem(m.error);
       }
@@ -487,8 +671,20 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const lines = quote ? quoteLines(view, offer, quote) : [];
   const set = (key: keyof Guest) => (value: string) => setGuest((g) => ({ ...g, [key]: value }));
   const fieldId = (key: string) => `${view.id}-${key}`;
-  const offerExtras = request || seat ? [] : offer.extras;
+  const offerExtras = request || !stay ? [] : offer.extras;
   const nights = stay ? plural(quote?.stays[0]?.nights ?? 0, m.nights, locale) : '';
+  const party = stay ? stay.adults + stay.childAges.length : 0;
+  /* The steps, numbered as they show: an experience only when one leaves during the stay. */
+  const showExperiences = Boolean(stay) && (offered?.length ?? 0) > 0;
+  let step = 1;
+  const steps = {
+    stay: step++,
+    extras: stay ? step++ : 0,
+    experience: showExperiences ? step++ : 0,
+    details: step++,
+    policies: step++,
+    pay: step++,
+  };
 
   const summary = (
     <aside className="hl-jr-card hl-jr-summary hl-jr-checkout__side" aria-label={m.checkoutTitle}>
@@ -550,7 +746,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
             <button
               type="button"
               className="hl-jr-btn hl-jr-btn--ghost"
-              onClick={() => void hold()}
+              onClick={() => selection && hold(selection)}
             >
               {m.rehold}
             </button>
@@ -561,7 +757,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
             <button
               type="button"
               className="hl-jr-btn hl-jr-btn--ghost"
-              onClick={() => void hold()}
+              onClick={() => selection && hold(selection)}
             >
               {m.retry}
             </button>
@@ -583,7 +779,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
                 {stay
                   ? `${dayRange(stay.checkIn, stay.checkOut, locale, view.dir)} · ${nights} · ${guestsText(view, stay.adults, stay.childAges.length)}`
                   : seat
-                    ? `${dayWeek(query.get('date') ?? '', locale)} · ${plural(seat.adults, m.people, locale)}`
+                    ? `${dayWeek(query.get('date') ?? '', locale)} · ${guestsText(view, seat.adults, seat.childAges.length)}`
                     : ''}
               </p>
             </div>
@@ -593,8 +789,8 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
           </div>
         </Section>
 
-        {seat ? null : (
-          <Section n={2} title={m.stepExtras}>
+        {stay ? (
+          <Section n={steps.extras} title={m.stepExtras}>
             {request ? <p className="hl-jr-soft">{m.extrasOnRequest}</p> : null}
             {offerExtras.map((extra) => {
               const qty = extras[extra.id] ?? 0;
@@ -609,7 +805,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
                       onChange={(event) =>
                         setExtras((current) => {
                           const next = { ...current };
-                          if (event.target.checked) next[extra.id] = 1;
+                          if (event.target.checked) next[extra.id] = initialExtraQty(extra, party);
                           else delete next[extra.id];
                           return next;
                         })
@@ -639,9 +835,65 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
               );
             })}
           </Section>
-        )}
+        ) : null}
 
-        <Section n={seat ? 2 : 3} title={m.stepDetails}>
+        {showExperiences && stay ? (
+          <Section n={steps.experience} title={m.stepExperience}>
+            <p className="hl-jr-soft">{m.experienceLead}</p>
+            {seatGone ? (
+              <Problem view={view} text={fill(m.experienceFull, { name: seatGone })} />
+            ) : null}
+            <div className="hl-jr-deps" role="radiogroup" aria-label={m.stepExperience}>
+              {(offered ?? []).map((entry) => {
+                const on = added?.departureId === entry.id;
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    className={on ? 'hl-jr-dep hl-jr-dep--on' : 'hl-jr-dep'}
+                    onClick={() => {
+                      setSeatGone('');
+                      addedName.current = entry.experience.name;
+                      const room = Math.max(1, entry.seatsLeft);
+                      const adults = Math.min(Math.max(1, stay.adults), room);
+                      setAdded(
+                        on
+                          ? null
+                          : {
+                              experienceId: entry.experience.id,
+                              departureId: entry.id,
+                              adults,
+                              children: Math.min(stay.childAges.length, room - adults),
+                            }
+                      );
+                    }}
+                  >
+                    <b>{entry.experience.name}</b>
+                    <span>
+                      {dayWeek(entry.localDate, locale)} ·{' '}
+                      {departureTime(entry.startsAt, offer.property.timezone, locale)}
+                    </span>
+                    <span>{plural(entry.seatsLeft, m.seatsLeft, locale)}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {added ? (
+              <ExperienceParty
+                view={view}
+                added={added}
+                under={childUnder(offer)}
+                room={offered?.find((entry) => entry.id === added.departureId)?.seatsLeft ?? 1}
+                onChange={setAdded}
+                onRemove={() => setAdded(null)}
+              />
+            ) : null}
+          </Section>
+        ) : null}
+
+        <Section n={steps.details} title={m.stepDetails}>
           <div className="hl-jr-grid2">
             <Field
               id={fieldId('firstName')}
@@ -696,7 +948,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
           </div>
         </Section>
 
-        <Section n={seat ? 3 : 4} title={m.stepPolicies}>
+        <Section n={steps.policies} title={m.stepPolicies}>
           {offer.policies.map((policy) => (
             <p key={policy.kind} className="hl-jr-soft">
               {policy.text}
@@ -716,7 +968,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
         </Section>
 
         {request || !quote ? null : (
-          <Section n={seat ? 4 : 5} title={m.stepPay}>
+          <Section n={steps.pay} title={m.stepPay}>
             <div className="hl-jr-grid2" role="radiogroup" aria-label={m.stepPay}>
               {choices.map((option) => {
                 const amount = chargedNow(option, quote);
