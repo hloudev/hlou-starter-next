@@ -102,7 +102,7 @@ export type JourneysMessages = {
   phone: string;
   arrivalTime: string;
   message: string;
-  /** The guest's nationality (decision 385): the tourist tax reads it. */
+  /** The guest's nationality: the tourist tax reads it. */
   nationality: string;
   nationalityHint: string;
   agree: string;

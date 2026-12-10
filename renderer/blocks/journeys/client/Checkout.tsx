@@ -210,7 +210,7 @@ export function conditionsOf<P extends { kind: string }>(
 }
 
 /**
- * The terms the checkout shows (decision 384): the server's for the selection; an API
+ * The terms the checkout shows: the server's for the selection; an API
  * from before it, which names none, gets the offer's policies as before.
  */
 export function termsOf(
@@ -400,7 +400,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     message: '',
     nationality: '',
   });
-  /* The server's answer on the terms (decision 384); `undefined` from an older API. */
+  /* The server's answer on the terms; `undefined` from an older API. */
   const [quoteTerms, setQuoteTerms] = useState<Term[] | undefined>(undefined);
   const [agree, setAgree] = useState(false);
   const [choice, setChoice] = useState<PayChoice | null>(null);
@@ -512,7 +512,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   }, [target, offer, stayRange]);
 
   /* The server's price for the selection, the extras picked and the guest's nationality
-     (the tourist tax, decision 385), with the terms it shows (decision 384). */
+     (the tourist tax), with the terms it shows. */
   const nationality = guest.nationality;
   useEffect(() => {
     if (!target || !selectionKey || offer?.bookings !== 'open') return;
@@ -666,7 +666,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     if (!guest.firstName.trim()) found.firstName = m.required;
     if (!guest.lastName.trim()) found.lastName = m.required;
     if (!EMAIL.test(guest.email.trim())) found.email = guest.email ? m.invalidEmail : m.required;
-    /* The box is there, and needed, only when terms are shown (decision 384). */
+    /* The box is there, and needed, only when terms are shown. */
     if (terms.length > 0 && !agree) found.agree = m.required;
     setErrors(found);
     if (Object.keys(found).length > 0) {

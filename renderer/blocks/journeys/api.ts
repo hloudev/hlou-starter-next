@@ -72,11 +72,11 @@ export type OfferProperty = {
   /** The oldest age that counts as a child (11: « moins de 12 ans »). */
   childMaxAge?: number;
   paymentMethods: PaymentMethod[];
-  /** The checkout asks the guest's nationality (decision 385); absent: it does. */
+  /** Whether the checkout asks the guest's nationality; absent: it does. */
   askNationality?: boolean;
 };
 
-/** A term the selection shows (decision 384), labelled by item when its items differ. */
+/** A term the selection shows, labelled by item when its items differ. */
 export type Term = {
   kind: 'cancellation' | 'deposit' | 'children' | 'house';
   text: string;
