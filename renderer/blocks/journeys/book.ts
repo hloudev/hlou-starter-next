@@ -293,7 +293,8 @@ export function guestOf(input: BookFormInput): BookGuest | null {
 
 /**
  * The quote as the scope reads it (`quote.total`, `quote.deposit`,
- * `quote.balance`: money; `quote.lines`: a `lines` value the summary draws;
+ * `quote.balance`, `quote.stay`, `quote.tax`: money; `quote.lines`: every
+ * line, `quote.extras`: the extras only, as `lines` values the summary draws;
  * `quote.status`). Lines are titled from the scope's catalog: a stay's
  * nights by its unit type, an extra by its name, an activity's seats by
  * its experience, the tourist tax by its words.
@@ -305,7 +306,17 @@ export function quoteChannel(
   messages: Pick<JourneysMessages, 'taxLine'>
 ): Record<string, unknown> {
   if (!quote) {
-    return { status, total: null, deposit: null, balance: null, lines: { items: [], total: 0 } };
+    const none: LinesValue = { items: [], total: 0 };
+    return {
+      status,
+      total: null,
+      deposit: null,
+      balance: null,
+      stay: null,
+      tax: null,
+      lines: none,
+      extras: none,
+    };
   }
   const { currency } = quote;
   const moneyOf = (amount: number) => ({ amount, currency });
@@ -336,12 +347,23 @@ export function quoteChannel(
     unit: item.qty > 0 && item.amount !== null ? Math.round(item.amount / item.qty) : null,
   }));
   const lines: LinesValue = { items, total: quote.totalMinor };
+  /* The parts a summary draws on rows of their own: the stay (its nights,
+     or an activity's seats), the extras as lines, and the tax. */
+  const sum = (prefixes: string[]) =>
+    items
+      .filter((item) => prefixes.some((prefix) => item.id.startsWith(prefix)))
+      .reduce((total, item) => total + (item.amount ?? 0), 0);
+  const extraItems = items.filter((item) => item.id.startsWith('extra:'));
+  const tax = sum(['tax:']);
   return {
     status,
     total: moneyOf(quote.totalMinor),
     deposit: moneyOf(Math.min(quote.deposit.amountMinor, quote.totalMinor)),
     balance: moneyOf(quote.balance.amountMinor),
+    stay: moneyOf(sum(['night:', 'seat:'])),
+    tax: tax > 0 ? moneyOf(tax) : null,
     lines,
+    extras: { items: extraItems, total: sum(['extra:']) } satisfies LinesValue,
   };
 }
 
