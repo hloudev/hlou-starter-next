@@ -27,7 +27,9 @@ import type {
 import type { SiteSpec, SiteSpecError, SiteSpecFiles } from './validate';
 import { withBlockDefaults } from './block-props';
 import { isSiteSpecMediaPath, parseSiteSpecContentKey, SITE_SPEC_SITE_SCOPE } from './paths';
+import { siteSpecVerticalBody } from './schema';
 import { validateSiteSpec } from './validate';
+import { compileJourneysSpec } from './verticals-journeys';
 
 import { fieldCopy, siteSnapshotSchema, siteThemeTokensSchema } from '../contracts';
 import { componentsFromSiteComposition, fromPuckData, withChromeInstances } from '../doc/from-puck';
@@ -272,6 +274,12 @@ export function compileSiteSpec(
 
   const components = compileComponents(refs);
   const collections = compileCollections(spec);
+  const verticals = compileVerticals(
+    spec,
+    media,
+    enabled.map((locale) => locale.code),
+    site.project.sourceLocale
+  );
 
   const snapshot: SiteSnapshot = {
     version: 2,
@@ -308,6 +316,7 @@ export function compileSiteSpec(
       ...(site.project.indexable !== undefined ? { indexable: site.project.indexable } : {}),
       attribution: resolveAttribution(site.project.attribution),
     },
+    ...(verticals ? { verticals } : {}),
     generatedAt: options.generatedAt ?? EPOCH,
   };
 
@@ -345,6 +354,8 @@ class MediaTable {
     visit(spec.site);
     for (const slug of Object.keys(spec.pages).sort()) visit(spec.pages[slug]);
     for (const key of Object.keys(spec.collections).sort()) visit(spec.collections[key]);
+    /* A vertical's body names its photos the same way (decision 395). */
+    for (const key of Object.keys(spec.verticals).sort()) visit(spec.verticals[key]);
     /* A medium's own text in a locale (`media[path].alt`) wins; else the first
        media value's `alt` in file order. */
     for (const locale of Object.keys(spec.content).sort()) {
@@ -406,6 +417,37 @@ class MediaTable {
     }
     return out;
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                  VERTICALS                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Each vertical file the starter can paint (decision 395): Journeys' offer under
+ * `verticals.journeys`, as Hlou's own snapshot carries it. `undefined` when the
+ * spec has none.
+ */
+function compileVerticals(
+  spec: SiteSpec,
+  media: MediaTable,
+  enabled: readonly string[],
+  sourceLocale: string
+): SiteSnapshot['verticals'] {
+  const locales = [sourceLocale, ...enabled.filter((code) => code !== sourceLocale)].filter(
+    (code) => enabled.includes(code)
+  );
+  const out: NonNullable<SiteSnapshot['verticals']> = {};
+  const journeys = spec.verticals.journeys;
+  if (journeys) {
+    const compiled = compileJourneysSpec(siteSpecVerticalBody(journeys), {
+      locales,
+      media: (path) => media.id(path),
+      isMediaPath: isSiteSpecMediaPath,
+    });
+    if (compiled) out.journeys = compiled;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /* -------------------------------------------------------------------------- */

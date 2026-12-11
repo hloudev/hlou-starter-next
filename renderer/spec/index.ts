@@ -14,3 +14,5 @@ export * from './json-schema';
 export * from './canvas-check';
 /* The starter's compiler: spec → `SiteSnapshot`. */
 export * from './compile';
+/* A vertical's file, painted by the starter (decision 395). */
+export * from './verticals-journeys';
