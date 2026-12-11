@@ -4,8 +4,10 @@
 
 import type { ReactElement } from 'react';
 import type { MediaDoc } from '../../contracts';
-import type { BlockProps } from '../types';
+import type { ScopeBook } from '../../state/schema';
+import type { BlockProps, SiteRenderContext } from '../types';
 import type {
+  BookIslandConfig,
   JourneysHrefs,
   JourneysIconName,
   JourneysIslandProps,
@@ -19,6 +21,7 @@ import { SITE_MEDIA_METADATA_KEY, SITE_VERTICALS_METADATA_KEY } from '../types';
 import { verticalData } from '../../contracts/guards';
 import { Island } from '../../render/island';
 import { stateMessages } from '../../site/messages';
+import { BOOK_CHILD_AGE } from '../../state/schema';
 import { firstDayOfWeek } from '../../widgets/calendar/locale';
 import { blockParts } from '../shared';
 import { iconPaths } from '../widget-shell';
@@ -33,6 +36,7 @@ const MODE: JourneysIconName[] = ['lightning', 'hourglass'];
 
 /** The icons each block draws: only these travel to the island, as path data. */
 const ICONS: Record<JourneysKind, JourneysIconName[]> = {
+  book: [],
   search: ['magnifying-glass', ...STEPPER, ...STATE_ICONS],
   unitList: ['magnifying-glass', ...MODE, 'users', 'bed', 'clock', ...STEPPER, ...STATE_ICONS],
   unitDetail: [...MODE, 'users', 'check', ...STEPPER, ...STATE_ICONS],
@@ -163,6 +167,57 @@ export function TestRibbon({ text }: { text: string }): ReactElement {
       <span>{text}</span>
     </div>
   );
+}
+
+/**
+ * A booking scope's book island (decision 396), or `null` in the canvas and
+ * on a draft (no endpoint): the Journeys island as `kind: 'book'`, which
+ * draws nothing — the scope's own blocks stay the wizard — and loads the
+ * Journeys chunk lazily, apart from the scope runtime.
+ */
+export function BookIsland({
+  scopeId,
+  book,
+  context,
+}: {
+  scopeId: string;
+  book: ScopeBook;
+  context: SiteRenderContext;
+}): ReactElement | null {
+  const endpoint = context.mode === 'canvas' ? '' : (context.bookingEndpoint ?? '');
+  if (!endpoint) return null;
+  const state = stateMessages(context.locale);
+  const config: BookIslandConfig = {
+    scope: scopeId,
+    stay: book.stay,
+    dates: book.dates,
+    adults: book.adults,
+    children: book.children,
+    ...(book.units ? { units: book.units } : {}),
+    ...(book.extras ? { extras: book.extras } : {}),
+    ...(book.plan ? { plan: book.plan } : {}),
+    ...(book.method ? { method: book.method } : {}),
+    ...(book.dietary ? { dietary: book.dietary } : {}),
+    ...(book.note ? { note: book.note } : {}),
+    childAge: book.childAge ?? BOOK_CHILD_AGE,
+    confirmationHref: book.confirmationHref,
+    ...(book.requestHref ? { requestHref: book.requestHref } : {}),
+  };
+  const island: JourneysIslandProps = {
+    kind: 'book',
+    id: `${scopeId}-book`,
+    endpoint,
+    ...(context.formBuildId ? { buildId: context.formBuildId } : {}),
+    locale: context.locale,
+    dir: context.dir,
+    firstDay: firstDayOfWeek(context.locale),
+    messages: journeysMessages(context.locale),
+    calendar: { ...state.date, close: state.close, nights: state.nights },
+    icons: {},
+    hrefs: { results: '', detail: '', experience: '', checkout: '', confirmation: '' },
+    book: config,
+  };
+  return <Island name="journeys" markers={context.islands} props={island} />;
 }
 
 /**

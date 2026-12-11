@@ -9,10 +9,10 @@ import { CATALOG_MAX, priceOf, QUANTITY_MAX } from './values';
 
 import {
   boundSchema,
-  collectionSourceSchema,
   isRecordRef,
   isResolvedCollection,
   isSlotRef,
+  listSourceSchema,
 } from '../contracts';
 
 export { isStateRef, stateBoundSchema, stateRefSchema } from '../contracts';
@@ -67,7 +67,8 @@ export const scopeFieldSchema = z.discriminatedUnion('type', [
     options: z.union([
       z.array(z.object({ value: z.string(), label: boundSchema(z.string()) })),
       z.object({
-        source: collectionSourceSchema,
+        /* A collection, or the site's Journeys offer (`{ $journeys }`, decision 396). */
+        source: listSourceSchema,
         titleField: z.string(),
         priceField: z.string().optional(),
       }),
@@ -91,7 +92,7 @@ export const scopeFieldSchema = z.discriminatedUnion('type', [
   z.object({
     ...base,
     type: z.literal('quantities'),
-    source: collectionSourceSchema,
+    source: listSourceSchema,
     titleField: z.string(),
     priceField: z.string(),
     max: z.number().int().max(99).optional(),
@@ -143,6 +144,59 @@ export const actionSchema = z.discriminatedUnion('do', [
 ]);
 export type Action = z.infer<typeof actionSchema>;
 
+/** A scope path a booking reads: a key, or a key and one dotted level. */
+const bookPathSchema = z.string().regex(/^[a-z][a-zA-Z0-9]{0,31}(\.[A-Za-z0-9_-]{1,64})?$/);
+
+/** The age a child counts as when the scope only counts children. */
+export const BOOK_CHILD_AGE = 8;
+
+/**
+ * A scope that books with Hlou Journeys (decision 396): which of its paths
+ * hold the stay, the dates, the party, the extras and the way to pay. The
+ * book island (lazy, in the Journeys chunk) quotes the selection live
+ * (`$state: 'quote.*'`) and, on the scope's `submit`, holds and checks out
+ * with the form's guest fields. `plan` reads `deposit | full`, `method`
+ * reads `card | transfer`.
+ */
+export const scopeBookSchema = z.object({
+  to: z.literal('journeys'),
+  /** A `choice` fed by `{ $journeys }`: a stay (unit type) or an activity. */
+  stay: bookPathSchema,
+  /** A `dateRange` (a stay's nights, an activity's days) or a `date` (one day). */
+  dates: bookPathSchema,
+  adults: bookPathSchema,
+  children: bookPathSchema,
+  /** How many of the unit type (« 2 tentes »); absent: one. */
+  units: bookPathSchema.optional(),
+  /** A `quantities` field fed by `{ $journeys: 'extras' }`. */
+  extras: bookPathSchema.optional(),
+  plan: bookPathSchema.optional(),
+  method: bookPathSchema.optional(),
+  dietary: bookPathSchema.optional(),
+  note: bookPathSchema.optional(),
+  /** Each child's age, the scope counting children only. Default 8. */
+  childAge: z.number().int().min(0).max(17).optional(),
+  /** The confirmation page (a site path). */
+  confirmationHref: z.string().min(1).max(500),
+  /** Where a booking on request lands; absent: the confirmation page. */
+  requestHref: z.string().max(500).optional(),
+});
+export type ScopeBook = z.infer<typeof scopeBookSchema>;
+
+/** The `book` paths, by name: what `spec/validate` checks against the scope. */
+export const SCOPE_BOOK_PATHS = [
+  'stay',
+  'dates',
+  'adults',
+  'children',
+  'units',
+  'extras',
+  'plan',
+  'method',
+  'dietary',
+  'note',
+] as const satisfies ReadonlyArray<keyof ScopeBook>;
+
 /** The `scope` block's own props, less its `content` slot (added by the block). */
 export const scopePropsSchema = z.object({
   fields: z.array(scopeFieldSchema).max(24),
@@ -151,6 +205,7 @@ export const scopePropsSchema = z.object({
   /** ISO 4217. */
   currency: z.string().length(3).optional(),
   persist: z.enum(['none', 'session']).default('session'),
+  book: scopeBookSchema.optional(),
 });
 
 /* -------------------------------------------------------------------------- */
@@ -178,6 +233,10 @@ export type CatalogEntry = {
   title: string;
   /** Minor units of the scope currency; `null` when it has none or another currency. */
   price: number | null;
+  /** A Journeys record's kind (`{ $journeys }`): a stay books nights, an activity seats. */
+  kind?: 'stay' | 'activity';
+  /** A Journeys price's basis: per unit (« par tente ») or per person. */
+  basis?: 'unit' | 'person';
 };
 
 /**
@@ -227,6 +286,8 @@ export type ScopeDef = {
   currency: string | null;
   persist: 'none' | 'session';
   catalog: Record<string, CatalogEntry>;
+  /** Set when the scope books with Journeys: its form hands its values to the book island. */
+  book?: true;
 };
 
 export type ScopeSnapshot = Readonly<{
@@ -279,6 +340,39 @@ function recordsOf(source: unknown): ResolvedRecord[] {
   return isResolvedCollection(source) ? source.records : [];
 }
 
+/** The Journeys sources whose records are all of one kind. */
+const KIND_OF_SOURCE: Record<string, CatalogEntry['kind']> = {
+  'journeys.unitTypes': 'stay',
+  'journeys.experiences': 'activity',
+};
+
+/**
+ * A Journeys record's kind and price basis, when it has them: `kind` from the
+ * record (`{ $journeys: 'offer' }`) or its source, `basis` from the price
+ * field's value or `priceFrom` (decision 397's fields).
+ */
+function journeysTraits(
+  record: ResolvedRecord,
+  source: unknown,
+  priceField: string | undefined
+): Pick<CatalogEntry, 'kind' | 'basis'> {
+  const { kind: rawKind } = record.data;
+  const kind =
+    rawKind === 'stay' || rawKind === 'activity'
+      ? rawKind
+      : isResolvedCollection(source)
+        ? KIND_OF_SOURCE[source.collectionKey]
+        : undefined;
+  const priced = priceField ? record.data[priceField] : undefined;
+  const basis = [priced, record.data.priceFrom]
+    .map((value) => (isRecord(value) ? value.basis : undefined))
+    .find((value) => value === 'unit' || value === 'person');
+  return {
+    ...(kind ? { kind } : {}),
+    ...(basis === 'unit' || basis === 'person' ? { basis } : {}),
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /*                                  FUNCTIONS                                 */
 /* -------------------------------------------------------------------------- */
@@ -309,6 +403,7 @@ export function scopeDefOf(props: Record<string, unknown>, id: string): ScopeDef
         catalog[record.id] = {
           title: titleOf(record.data[titleField]),
           price: priceField ? priceOf(record.data[priceField], currency) : null,
+          ...journeysTraits(record, source, priceField),
         };
         catalogSize += 1;
       }
@@ -453,5 +548,6 @@ export function scopeDefOf(props: Record<string, unknown>, id: string): ScopeDef
     currency,
     persist: props.persist === 'none' ? 'none' : 'session',
     catalog,
+    ...(scopeBookSchema.safeParse(props.book).success ? { book: true as const } : {}),
   };
 }

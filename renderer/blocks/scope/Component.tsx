@@ -8,6 +8,8 @@ import type { BlockProps } from '../types';
 import type { ScopeProps } from './schema';
 
 import { Island } from '../../render/island';
+import { scopeBookSchema } from '../../state/schema';
+import { BookIsland } from '../journeys/Component';
 import { blockParts, SlotArea } from '../shared';
 
 /* -------------------------------------------------------------------------- */
@@ -42,11 +44,16 @@ export function ScopeBlock(props: BlockProps<ScopeProps>): ReactElement {
   const attributes = scope
     ? { 'data-hl-scope': scope.id, 'data-hl-scope-def': JSON.stringify(scope.def) }
     : {};
+  /* A booking scope (decision 396): its book island, lazily in the Journeys chunk. */
+  const book = scope && scope.def.book ? scopeBookSchema.safeParse(props.book) : null;
   return (
     <div {...root} {...attributes}>
       <SlotArea slot={props.content} />
       {scope && context.mode !== 'canvas' ? (
         <Island name="scope" markers={context.islands} props={{ id: scope.id }} />
+      ) : null}
+      {scope && book?.success ? (
+        <BookIsland scopeId={scope.id} book={book.data} context={context} />
       ) : null}
     </div>
   );

@@ -11,8 +11,12 @@ import type { JourneysMessages } from './messages';
 /*                                    TYPES                                   */
 /* -------------------------------------------------------------------------- */
 
-/** The ten Journeys blocks, as the one island tells them apart. */
+/**
+ * The ten Journeys blocks, as the one island tells them apart, and `book`:
+ * a booking scope's book island (decision 396), which draws nothing.
+ */
 export type JourneysKind =
+  | 'book'
   | 'search'
   | 'unitList'
   | 'unitDetail'
@@ -54,6 +58,28 @@ export type JourneysHrefs = {
   experience: string;
   checkout: string;
   confirmation: string;
+};
+
+/**
+ * A booking scope's `book` config as its island reads it (decision 396): the
+ * scope's id, its paths, the child age filled in, the hrefs resolved (base
+ * path included).
+ */
+export type BookIslandConfig = {
+  scope: string;
+  stay: string;
+  dates: string;
+  adults: string;
+  children: string;
+  units?: string;
+  extras?: string;
+  plan?: string;
+  method?: string;
+  dietary?: string;
+  note?: string;
+  childAge: number;
+  confirmationHref: string;
+  requestHref?: string;
 };
 
 /** One photo of the offer as the island draws it: the `<img>` the server worked out. */
@@ -98,6 +124,8 @@ export type JourneysIslandProps = {
   first?: Offer;
   /** Each unit type's and outing's photos, by id, from the snapshot's media. */
   photos?: Record<string, IslandPhoto[]>;
+  /** `book`: the scope it books for. */
+  book?: BookIslandConfig;
   /** Tests: today's `YYYY-MM-DD`. */
   today?: string;
 };

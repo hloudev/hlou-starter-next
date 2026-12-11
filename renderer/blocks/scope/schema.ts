@@ -7,7 +7,12 @@ import { z } from 'zod';
 import type { BoundMeta } from '../../contracts';
 
 import { slotContentSchema } from '../../contracts';
-import { derivedSchema, scopeFieldSchema, scopeStepSchema } from '../../state/schema';
+import {
+  derivedSchema,
+  scopeBookSchema,
+  scopeFieldSchema,
+  scopeStepSchema,
+} from '../../state/schema';
 import { styleProps } from '../style-props';
 
 /* -------------------------------------------------------------------------- */
@@ -39,6 +44,11 @@ export const scopeSchema = z.object({
   /** ISO 4217: what amounts are counted in. */
   currency: z.string().length(3).optional(),
   persist: z.enum(['none', 'session']).default('session'),
+  /**
+   * Book with Hlou Journeys (decision 396): set by the agent or the site
+   * spec, never typed in the inspector.
+   */
+  book: scopeBookSchema.meta({ hl: 'internal' } satisfies BoundMeta).optional(),
   content: slotContentSchema.meta({ hl: 'slot', disallow: ['scope'] } satisfies BoundMeta),
   ...styleProps([]),
 });

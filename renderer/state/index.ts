@@ -7,6 +7,7 @@
    pass, the browser runtime, the inspector and the agent. */
 export {
   actionSchema,
+  BOOK_CHILD_AGE,
   CATALOG_MAX,
   conditionSchema,
   currencyDigits,
@@ -16,6 +17,8 @@ export {
   isStateRef,
   priceOf,
   QUANTITY_MAX,
+  SCOPE_BOOK_PATHS,
+  scopeBookSchema,
   scopeDefOf,
   scopeFieldSchema,
   scopeKeySchema,
@@ -37,6 +40,7 @@ export type {
   MoneyValue,
   Operand,
   QuantitiesValue,
+  ScopeBook,
   ScopeDef,
   ScopeDefField,
   ScopeField,

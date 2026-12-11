@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import type { BoundMeta } from '../../contracts';
 
-import { boundSchema, collectionSourceSchema } from '../../contracts';
+import { boundSchema, listSourceSchema } from '../../contracts';
 import { collectionFieldKey } from '../listings/schema';
 import { styleProps } from '../style-props';
 
@@ -59,7 +59,7 @@ export const quantitySchema = z.object({
   /** Beside a unit price: « / personne ». */
   unitLabel: boundSchema(z.string()),
   /** The same collection as the field's, for each row's icon, photo or meta. */
-  source: collectionSourceSchema.nullable(),
+  source: listSourceSchema.nullable(),
   mapping: optionMappingSchema,
   ...styleProps(QUANTITY_ELEMENTS),
 });

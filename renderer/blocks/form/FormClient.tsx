@@ -25,6 +25,7 @@ import { DIAL_SUFFIX, fieldCountry, fieldCurrency, readFields } from './validate
 
 import { prefixHref } from '../../resolve/href';
 import { HONEYPOT_FIELD } from '../../site/forms';
+import { bookerOf } from '../../state/book-bridge';
 import { getScope } from '../../state/store';
 import { DateField } from '../../widgets/calendar';
 import { WidgetError } from '../widget-client';
@@ -183,9 +184,17 @@ function validateScope(store: ScopeStore): boolean {
  * - posts the `fromState` values and the scope's `state` (`{ values, derived,
  *   estimate: true }`, dropped above 16 KB, never stored);
  * - on success calls `store.submitted()`: the scope resets and its storage clears.
+ *
+ * **A form inside a booking scope** (`def.book`, decision 396) posts nothing to
+ * the forms API: once every step is valid it hands its typed values to the
+ * scope's book island (`bookerOf`), which holds, checks out and leaves for the
+ * payment or confirmation page. The form stays busy meanwhile; a failure
+ * shows the island's words in its error slot.
  */
 export function FormClient(props: FormClientProps): ReactElement {
   const [status, setStatus] = useState<Status>('idle');
+  /* A booking's failure, in the Journeys words; `null`: the form's own message. */
+  const [bookError, setBookError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<string, FieldErrorCode>>>({});
   const [ranges, setRanges] = useState<Record<string, CalendarValue>>({});
   const formRef = useRef<HTMLFormElement>(null);
@@ -246,6 +255,20 @@ export function FormClient(props: FormClientProps): ReactElement {
     if (honeypotRef.current?.value) return;
 
     const typed = readFields(drawn, formReader(form), ranges).data;
+    if (store?.def.book) {
+      setStatus('sending');
+      const booker = await bookerOf(store.id);
+      const result = booker
+        ? await booker({
+            values: typed,
+            fields: drawn.map((field) => ({ key: field.key, type: field.type })),
+          })
+        : null;
+      /* Booked: the island is leaving for the payment or confirmation page. */
+      if (result?.ok) return;
+      setBookError(result ? result.message : null);
+      return setStatus('error');
+    }
     const fromState =
       store && props.fromState
         ? fromStateData(store, props.fromState, props.fields, props.locale)
@@ -451,7 +474,7 @@ export function FormClient(props: FormClientProps): ReactElement {
         </p>
       ) : status === 'error' ? (
         <p className={STATUS_CLASSES.error} role="alert">
-          {props.errorMessage}
+          {bookError ?? props.errorMessage}
         </p>
       ) : null}
       {props.hideSubmit ? null : (

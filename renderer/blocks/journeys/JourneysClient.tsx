@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 import type { ReactElement } from 'react';
 import type { View } from './client/shared';
 import type { JourneysIslandProps } from './island-props';
+import { BookView } from './client/Book';
 import { CheckoutView } from './client/Checkout';
 import { ConfirmationView, DirectionsView } from './client/Confirmation';
 import { CalendarView, ExperienceDetailView, UnitDetailView } from './client/Details';
@@ -32,6 +33,8 @@ export function JourneysClient(props: JourneysIslandProps): ReactElement | null 
   );
   const view: View = { ...props, target };
   switch (props.kind) {
+    case 'book':
+      return <BookView view={view} />;
     case 'search':
       return <SearchView view={view} />;
     case 'unitList':

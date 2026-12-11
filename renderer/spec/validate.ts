@@ -39,6 +39,8 @@ import { blockRegistry, isBlockKey } from '../blocks';
 import { INSTANCE_NODE_TYPE, ROOT_NODE_TYPE } from '../doc/schema';
 import { slotPropsOfType } from '../doc/slots';
 import { assertDocShape } from '../doc/tree';
+import { SCOPE_BOOK_PATHS, scopeBookSchema } from '../state/schema';
+import { pathKey } from '../state/when';
 
 /* -------------------------------------------------------------------------- */
 /*                                    CODES                                   */
@@ -490,6 +492,7 @@ function checkDocument(
       continue;
     }
     checkBlockProps(ctx, file, [...path, 'props'], node.type, node.props);
+    if (node.type === 'scope') checkScopeBook(ctx, file, [...path, 'props'], node.props);
     walkRefs(ctx, file, [...path, 'props'], node.props, slug);
   }
 }
@@ -524,6 +527,34 @@ function checkBlockProps(
     const sub = issue.path.map((part) => (typeof part === 'symbol' ? String(part) : part));
     if (sub.length > 0 && !(String(sub[0]) in props)) continue; // a default's problem, not the file's
     ctx.report.add(file, [...path, ...sub], 'block_props_invalid', `${type}: ${issue.message}`);
+  }
+}
+
+/**
+ * A booking scope's `book` (decision 396): each path it names is one of the
+ * scope's fields or derived keys. A malformed `book` is `checkBlockProps`'s.
+ */
+function checkScopeBook(ctx: Context, file: string, path: Path, props: Record<string, unknown>) {
+  const book = scopeBookSchema.safeParse(props.book);
+  if (!book.success) return;
+  const keys = new Set(
+    [props.fields, props.derived].flatMap((list) =>
+      Array.isArray(list)
+        ? list.flatMap((entry) =>
+            isRecord(entry) && typeof entry.key === 'string' ? [entry.key] : []
+          )
+        : []
+    )
+  );
+  for (const name of SCOPE_BOOK_PATHS) {
+    const value = book.data[name];
+    if (value === undefined || keys.has(pathKey(value))) continue;
+    ctx.report.add(
+      file,
+      [...path, 'book', name],
+      'reference_unknown',
+      `book.${name} reads "${value}": the scope has no field or derived value "${pathKey(value)}"`
+    );
   }
 }
 

@@ -18,7 +18,8 @@ import { prefixHref } from '../resolve/href';
 /*                                    TYPES                                   */
 /* -------------------------------------------------------------------------- */
 
-export type ScopeEvent = 'submit' | 'submitted' | 'reset';
+/** `failed`: a booking scope's book island could not book (its detail: the code). */
+export type ScopeEvent = 'submit' | 'submitted' | 'reset' | 'failed';
 
 /** The code `validate` writes in `errors[path]`; `StateMessages.errors` words it. */
 export type ScopeErrorCode = 'required' | 'chooseOne' | 'invalidDates';
@@ -34,7 +35,15 @@ export interface ScopeStore {
   validate(step?: string): boolean;
   /** `step: null` runs on every step. */
   registerValidator(step: string | null, fn: () => boolean): () => void;
-  on(event: ScopeEvent, fn: () => void): () => void;
+  on(event: ScopeEvent, fn: (detail?: string) => void): () => void;
+  /** Tells `event`'s handlers, with its detail (`failed`: the code). */
+  emit(event: ScopeEvent, detail?: string): void;
+  /**
+   * A read-only channel written from outside the scope's fields: `name`'s
+   * keys read as `$state: '<name>.<key>'` after the derived values (the book
+   * island's `quote`, decision 396). Never stored.
+   */
+  put(name: string, value: Record<string, unknown>): void;
   /** The form island calls it on success: emits `submitted`, resets, clears storage. */
   submitted(): void;
 }
@@ -165,23 +174,27 @@ export function createScopeStore(
   const fields = new Map(def.fields.map((field) => [field.key, field]));
   const steps = def.steps.map((step) => step.id);
   const listeners = new Set<() => void>();
-  const handlers = new Set<{ event: ScopeEvent; fn: () => void }>();
+  const handlers = new Set<{ event: ScopeEvent; fn: (detail?: string) => void }>();
   const validators = new Set<{ step: string | null; fn: () => boolean }>();
+
+  /* `put`'s channels: laid over the derived values, kept across recomputes. */
+  let channels: Record<string, unknown> = {};
+  const derive = (values: Record<string, unknown>) => ({ ...deriveAll(def, values), ...channels });
 
   let snapshot: ScopeSnapshot = {
     values: initial,
-    derived: deriveAll(def, initial),
+    derived: derive(initial),
     step: steps[0] ?? null,
     errors: {},
   };
 
-  const emit = (event: ScopeEvent) => {
-    for (const handler of handlers) if (handler.event === event) handler.fn();
+  const emit = (event: ScopeEvent, detail?: string) => {
+    for (const handler of handlers) if (handler.event === event) handler.fn(detail);
   };
 
   const commit = (next: Partial<ScopeSnapshot>) => {
     const { values } = next;
-    snapshot = { ...snapshot, ...next, ...(values && { derived: deriveAll(def, values) }) };
+    snapshot = { ...snapshot, ...next, ...(values && { derived: derive(values) }) };
     if (values && def.persist === 'session') {
       try {
         storage?.setItem(key, JSON.stringify(values));
@@ -232,6 +245,11 @@ export function createScopeStore(
       const handler = { event, fn };
       handlers.add(handler);
       return () => handlers.delete(handler);
+    },
+    emit,
+    put(name, value) {
+      channels = { ...channels, [name]: value };
+      commit({ derived: { ...snapshot.derived, [name]: value } });
     },
     registerValidator(step, fn) {
       const validator = { step, fn };

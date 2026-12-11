@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 
-import { boundSchema, collectionSourceSchema, resolvedMediaSchema } from '../../contracts';
+import { boundSchema, listSourceSchema, resolvedMediaSchema } from '../../contracts';
 import { optionMappingSchema, statePathSchema } from '../quantity/schema';
 import { iconSchema, responsiveSchema, styleProps } from '../style-props';
 
@@ -42,7 +42,7 @@ export const choiceCardsSchema = z.object({
   /** Static options' description, badge, icon or photo, by value. */
   decor: z.array(choiceDecorSchema).max(12),
   /** The same collection as the field's, for each card's photo, icon or meta. */
-  source: collectionSourceSchema.nullable(),
+  source: listSourceSchema.nullable(),
   mapping: optionMappingSchema,
   ...styleProps(CHOICE_CARDS_ELEMENTS),
 });
