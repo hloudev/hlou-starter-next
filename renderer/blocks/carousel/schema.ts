@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import type { ResolvedCollection } from '../../contracts';
 
-import { boundSchema, collectionSourceSchema, resolvedMediaSchema } from '../../contracts';
+import { boundSchema, listSourceSchema, resolvedMediaSchema } from '../../contracts';
 import { listingMappingSchema } from '../listings/schema';
 import { itemStyleSchema, responsiveGapSchema, responsiveSchema, styleProps } from '../style-props';
 
@@ -43,7 +43,7 @@ export const carouselSchema = z.object({
   title: boundSchema(z.string()),
   items: z.array(carouselSlideSchema).max(24),
   /** A collection's records become the slides; `items` is then ignored. */
-  source: collectionSourceSchema.nullable(),
+  source: listSourceSchema.nullable(),
   mapping: listingMappingSchema,
   limit: z.number().int().min(3).max(24),
   /** `card`: the lines under the image · `textOver`: over it · `image`: the image alone. */

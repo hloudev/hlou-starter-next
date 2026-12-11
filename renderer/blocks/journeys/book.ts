@@ -571,6 +571,8 @@ export function startBooking(options: BookingOptions): () => void {
       options.navigate(
         withQuery(base, {
           [BOOKING_PARAM]: answer.token,
+          /* The booking's short code, for a landing page that shows it (`fromQuery: 'ref'`). */
+          ref: answer.booking.code || undefined,
           method: payment.method === 'bank_transfer' ? 'transfer' : undefined,
           payment: answer.payment.error ? 'failed' : undefined,
         })
