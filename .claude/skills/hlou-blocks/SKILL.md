@@ -75,3 +75,28 @@ CSS that no utility can say goes in `custom/styles.css` (or a `custom/*.css`
 file it `@import`s). `app/globals.css` imports it last, unlayered, so its rules
 win over the block defaults and over utilities. Never edit `app/globals.css`:
 a Hlou build uses its own.
+
+## A booking wizard (scope `book`)
+
+A `scope` block can book with Hlou Journeys while keeping the site's own wizard
+(`choiceCards`, `datePicker`, `quantity`, `summary`, `form` inside it). Its
+`book` prop names the scope's own keys:
+
+```json
+"book": {
+  "to": "journeys",
+  "stay": "stay", "dates": "dates", "adults": "adults", "children": "children",
+  "units": "tents", "extras": "extras", "plan": "plan", "method": "method",
+  "dietary": "diet", "note": "note", "childAge": 8,
+  "confirmationHref": "/merci", "requestHref": "/demande"
+}
+```
+
+- Feed the choices and extras from the offer: `source: { "$journeys": "offer" | "unitTypes" | "experiences" | "extras" }` (`offer`: the stays then the activities, each with its `kind`, so one choice holds both). `listings` and `carousel` take the same sources.
+- `{ "$state": "quote.total" }` (also `quote.deposit`, `quote.balance`, `quote.stay`, `quote.tax`, `quote.lines`, `quote.extras`, `quote.status`)
+  shows the app's live price in a `summary`, `heading` or `text`.
+- The form in that scope posts nothing to the forms API: on submit it holds, books and sends
+  the guest to the payment page, or to `confirmationHref` / `requestHref` with `?booking=<token>&ref=<code>`
+  (a scope field `fromQuery: "ref"` shows the booking's code there). Its fields: an `email` field, a `tel`
+  field, first and last name keys (`prenom`/`firstName`, `nom`/`lastName`, or one `name`).
+- Hlou validates every `book` path against the scope's fields and derived keys.

@@ -99,7 +99,9 @@ keys, the error codes and worked examples; the JSON Schemas are in
    its sections and its document; `hlou/site/content/<locale>.json` for the text
    and media of every slot, per locale; `hlou/site/site.json` for the locales,
    the theme, the header and footer; `hlou/site/collections/<key>.json` for
-   collections.
+   collections; and `hlou/site/verticals/journeys.json` for a Journeys site's
+   offer (stays with their units and rates, activities with their departures,
+   extras), whose photos are media paths like any other.
 2. **Run `pnpm hlou:compile` after each change and fix every error before
    moving on.** It prints `<file> at <path> [<code>] <message>` and leaves
    `site/` unchanged while the spec is invalid. Never edit `site/` or
@@ -112,6 +114,16 @@ keys, the error codes and worked examples; the JSON Schemas are in
 5. **What still belongs in Hlou**: people and access, domains, publishing, where
    form submissions are delivered, the agency library, and replacing a medium
    Hlou already has.
+
+**A booking site (Hlou Journeys).** The offer lives in
+`hlou/site/verticals/journeys.json`, never in a collection or in code: prices
+in minor units (`95000` = 95 TND), `priceBasis` `unit` or `person`, a rate
+with no `season` for all year, `bookingMode: "request"` for a stay confirmed
+by hand. The Journeys blocks draw it on the local site; the skill
+`hlou-site-spec` (« Verticals ») has the format and a whole example. A site
+with its own booking wizard keeps it: a `scope` with `book` (skill
+`hlou-blocks`) books with Journeys. Booking, payments and guests' data stay in
+Hlou.
 
 ### A worked example (FR site)
 

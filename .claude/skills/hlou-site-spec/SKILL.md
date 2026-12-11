@@ -35,6 +35,7 @@ hlou/
     pages/<slug>.json          one page: path, title, status, sections and their slots, the canvas document
     content/<locale>.json      every slot's value in that locale, keyed <pageSlug>/<slotKey> or site/<slotKey>
     collections/<key>.json     one collection: fields, forms, records
+    verticals/<key>.json       one vertical's data, such as Journeys' offer (journeys.json)
   site.lock.json               generated — never edit
 public/media/<dir>/<file>      the bytes of every medium, named /media/<dir>/<file> in the spec
 ```
@@ -208,18 +209,268 @@ the target record's key (or a list), a medium is its path. A
 `websiteWritable` collection has no records in the spec (they are visitor
 submissions). Only `published` records reach the site.
 
+## Verticals: `verticals/<key>.json`
+
+A site that runs a Hlou vertical carries its data in one file per vertical.
+The envelope is the spec's — `"format": 1`, an optional `"$schema"` — and the
+rest is the vertical's own format. `pnpm hlou:compile` checks the envelope and
+the media paths; Hlou checks the body with the vertical's own schema at import
+(an issue is refused at its path). The import turns the vertical on for the
+site (in setup) and writes the data; the export writes the file back.
+
+### Journeys: `verticals/journeys.json`
+
+The offer of a hotel, camp or activity site, by readable keys (`[a-z0-9-]`,
+unique in their list), never ids:
+
+- `property` — `name` (required), `summary`, `description`, `codePrefix`,
+  `timezone`, `currency`, `checkinTime`, `checkoutTime`, `address`, `mapsUrl`,
+  `lat`, `lng`, `phones`, `whatsapp`, `emails`, `websites`, and `settings`
+  (`guestPaymentMethods`: `online`, `bank_transfer`, `at_property`; `bankTransfer`
+  `{ holder, bank, iban, bic, note? }`; `bankTransferHours`…).
+- `policies` — `deposit`, `cancellation`, `children` as `{ rules, text? }`
+  (`{ "mode": "percent", "percent": 50 }` for a 50 % deposit); `house` as `{ text }`.
+- `taxes` — `touristTax`, `vat`.
+- `seasons` — `{ key, name, from, to }`, `to` excluded. Optional.
+- `stays` — `name`, `summary?`, `description?`, `badge?`, `amenities?`
+  (`{ "fr": ["Wi-Fi"] }`), `bookingMode?` (`instant` default, or `request`),
+  `maxAdults`, `maxChildren?`, `maxOccupancy`, `baseOccupancy`, `photos?`,
+  `units` (the rooms' or tents' names) and `rates`.
+- `activities` — `name`, `durationMin`, `capacity`, `pricingMode?`
+  (`per_person` default, or `per_group`), `bookingMode?`, `languages?`,
+  `meetingPoint?`, `minAge?`, `childDiscountPercent?`, `photos?`, `rates` and
+  `departures` (`{ times: ["09:00"], weekdays?, validFrom?, validTo?, capacity? }`).
+- `extras` — `name`, `pricingUnit` (`stay`, `night`, `person`,
+  `person_night`, `vehicle`), `priceMinor`, `kind?`, `maxQty?`, `photo?` (one
+  path), `icon?` (`fork-knife`, `car`, …).
+
+A rate is `{ priceMinor, priceBasis?, season?, weekdays?, extraAdultMinor?, childBands? }`:
+
+- **`priceMinor`** is in minor units: millimes for TND (`95000` = 95 TND), cents for EUR.
+- **`priceBasis`**: `unit` (the room, the night) or `person` (each guest).
+  Default `unit` for a stay, `person` for a per-person activity.
+- **No `season`**: the rate applies all year. A body with one rate per stay
+  is a complete offer; add seasons only when prices change with the dates.
+  A season rate wins on its dates.
+- **No `weekdays`**: every day; else `["fri", "sat"]`…
+- Texts are `{ "<locale>": "…" }`; an entry's texts use only the languages of its `name`.
+
+The local site draws the file as soon as you compile: the Journeys blocks show
+the stays, the activities and the « à partir de » price of the lowest rate.
+Booking only works once the site is imported into Hlou. Importing into a site
+that already runs Journeys **replaces** its offer (what the file no longer
+lists is retired) and keeps what the file leaves out of `property`,
+`policies` and `taxes`; it is refused once the site has a booking — change the
+offer in Hlou's « Offre » then.
+
+Example — a guesthouse with stays on request priced per person, a 50 %
+deposit, card or bank transfer, a day pass leaving every morning, and extras
+per person and per vehicle:
+
+```json
+{
+  "$schema": "../../../renderer/spec/json-schema/vertical.schema.json",
+  "format": 1,
+  "property": {
+    "name": {
+      "fr": "Ksar Nour",
+      "en": "Ksar Nour",
+      "ar": "قصر نور"
+    },
+    "summary": {
+      "fr": "Une maison d’hôtes de pierre aux portes du désert.",
+      "en": "A stone guesthouse at the gates of the desert.",
+      "ar": "دار ضيافة من الحجر على أبواب الصحراء."
+    },
+    "codePrefix": "KSN",
+    "timezone": "Africa/Tunis",
+    "currency": "TND",
+    "checkinTime": "14:00",
+    "checkoutTime": "11:00",
+    "address": "Route des Ksour",
+    "phones": ["+216 70 000 000"],
+    "whatsapp": "+216 70 000 000",
+    "emails": ["bonjour@ksar-nour.example"],
+    "settings": {
+      "guestPaymentMethods": ["online", "bank_transfer"],
+      "bankTransferHours": 72,
+      "bankTransfer": {
+        "holder": "Ksar Nour SARL",
+        "bank": "Banque Exemple",
+        "iban": "TN59 0000 0000 0000 0000 0000",
+        "bic": "EXMPTNTT"
+      }
+    }
+  },
+  "policies": {
+    "deposit": {
+      "rules": {
+        "mode": "percent",
+        "percent": 50
+      },
+      "text": {
+        "fr": "Un acompte de 50 % confirme la réservation ; vous pouvez aussi tout régler.",
+        "en": "A 50% deposit confirms the booking; you may also pay it all.",
+        "ar": "عربون بنسبة 50% يؤكد الحجز، ويمكنك أيضًا دفع المبلغ كاملًا."
+      }
+    },
+    "cancellation": {
+      "rules": {
+        "tiers": [
+          {
+            "daysBefore": 7,
+            "refundPercent": 100
+          },
+          {
+            "daysBefore": 0,
+            "refundPercent": 0
+          }
+        ]
+      }
+    },
+    "children": {
+      "rules": {
+        "infantMaxAge": 2,
+        "childMaxAge": 11
+      }
+    }
+  },
+  "stays": [
+    {
+      "key": "chambre-voute",
+      "bookingMode": "request",
+      "name": {
+        "fr": "Chambre voûtée",
+        "en": "Vaulted room",
+        "ar": "غرفة مقبّبة"
+      },
+      "summary": {
+        "fr": "Une chambre fraîche sous la voûte de pierre.",
+        "en": "A cool room under the stone vault.",
+        "ar": "غرفة باردة تحت القبة الحجرية."
+      },
+      "badge": {
+        "fr": "Coup de cœur",
+        "en": "Our favourite",
+        "ar": "المفضّلة"
+      },
+      "maxAdults": 2,
+      "maxChildren": 1,
+      "maxOccupancy": 3,
+      "baseOccupancy": 2,
+      "photos": ["/media/stays/voute.jpg"],
+      "units": ["Voûte 1", "Voûte 2", "Voûte 3"],
+      "rates": [
+        {
+          "priceMinor": 95000,
+          "priceBasis": "person",
+          "childBands": [
+            {
+              "fromAge": 3,
+              "toAge": 11,
+              "percent": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "suite-terrasse",
+      "bookingMode": "request",
+      "name": {
+        "fr": "Suite terrasse",
+        "en": "Terrace suite",
+        "ar": "جناح بشرفة"
+      },
+      "maxAdults": 2,
+      "maxOccupancy": 2,
+      "baseOccupancy": 2,
+      "photos": ["/media/stays/terrasse.jpg"],
+      "units": ["Terrasse"],
+      "rates": [
+        {
+          "priceMinor": 140000,
+          "priceBasis": "person"
+        }
+      ]
+    }
+  ],
+  "activities": [
+    {
+      "key": "journee-au-ksar",
+      "name": {
+        "fr": "Journée au ksar",
+        "en": "A day at the ksar",
+        "ar": "يوم في القصر"
+      },
+      "summary": {
+        "fr": "Piscine, déjeuner et thé à l’ombre, de 9 h à 17 h.",
+        "en": "Pool, lunch and tea in the shade, 9 am to 5 pm.",
+        "ar": "مسبح وغداء وشاي في الظل، من 9 صباحًا إلى 5 مساءً."
+      },
+      "durationMin": 480,
+      "capacity": 20,
+      "pricingMode": "per_person",
+      "childDiscountPercent": 50,
+      "photos": ["/media/activities/journee.jpg"],
+      "rates": [
+        {
+          "priceMinor": 60000,
+          "priceBasis": "person"
+        }
+      ],
+      "departures": [
+        {
+          "times": ["09:00"]
+        }
+      ]
+    }
+  ],
+  "extras": [
+    {
+      "key": "demi-pension",
+      "kind": "board",
+      "pricingUnit": "person_night",
+      "priceMinor": 35000,
+      "name": {
+        "fr": "Demi-pension",
+        "en": "Half board",
+        "ar": "نصف إقامة"
+      },
+      "photo": "/media/extras/diner.jpg",
+      "icon": "fork-knife"
+    },
+    {
+      "key": "transfert-4x4",
+      "kind": "transfer",
+      "pricingUnit": "vehicle",
+      "priceMinor": 180000,
+      "maxQty": 2,
+      "name": {
+        "fr": "Transfert en 4x4",
+        "en": "4x4 transfer",
+        "ar": "نقل بسيارة رباعية الدفع"
+      },
+      "photo": "/media/extras/4x4.jpg",
+      "icon": "car"
+    }
+  ]
+}
+```
+
 ## How to…
 
-| Do this          | Write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| add a page       | `pages/<slug>.json` (path, title, `status: "published"` to see it, position, sections + slots, document with the header and footer instances), its values in **every** `content/<locale>.json`, and a link in `site/nav.links`                                                                                                                                                                                                                                                                                                                             |
-| add a section    | an entry in the page's `sections` (key, label, slots), the node(s) that draw it in `document` with `"section": "<key>"`, and its slot values per locale                                                                                                                                                                                                                                                                                                                                                                                                    |
-| add a block      | a node in `document` (unique id, parent, slot, order between its neighbours), props from the block's `schema.ts`; translatable text as slots                                                                                                                                                                                                                                                                                                                                                                                                               |
-| add a locale     | `{ "code": "de" }` in `site.json` `locales`, then `content/de.json` with a value for every localisable slot                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| add a medium     | the file at `public/media/<dir>/<file>` (a new name: never overwrite an existing file, Media keeps versions in Hlou), then `/media/<dir>/<file>` wherever it is used                                                                                                                                                                                                                                                                                                                                                                                       |
-| add a collection | `collections/<key>.json` (fields, records), then `{ "$collection": "<key>" }` in a list block or a `dynamic` slot                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| clear a value    | write it out: `null` where the format allows it, else the value you want. Deleting the key does nothing in Hlou: an absent optional field keeps Hlou's value                                                                                                                                                                                                                                                                                                                                                                                               |
-| rename a key     | avoid it. Hlou recognises two renames only: a page whose slug changed while its `path` stayed, and a section a `document` node still draws. Any other renamed key — a slot, a component, a collection, a field, a form, a record — is a deletion plus an addition: Hlou deletes the old row with its content (approval state, versions) and creates the new one, its values as drafts; the import report lists both. When you must, rename it everywhere it is used (`$slot`, the `<pageSlug>/<slotKey>` content keys in every locale), in the same change |
+| Do this                  | Write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| add a page               | `pages/<slug>.json` (path, title, `status: "published"` to see it, position, sections + slots, document with the header and footer instances), its values in **every** `content/<locale>.json`, and a link in `site/nav.links`                                                                                                                                                                                                                                                                                                                             |
+| add a section            | an entry in the page's `sections` (key, label, slots), the node(s) that draw it in `document` with `"section": "<key>"`, and its slot values per locale                                                                                                                                                                                                                                                                                                                                                                                                    |
+| add a block              | a node in `document` (unique id, parent, slot, order between its neighbours), props from the block's `schema.ts`; translatable text as slots                                                                                                                                                                                                                                                                                                                                                                                                               |
+| add a locale             | `{ "code": "de" }` in `site.json` `locales`, then `content/de.json` with a value for every localisable slot                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| add a medium             | the file at `public/media/<dir>/<file>` (a new name: never overwrite an existing file, Media keeps versions in Hlou), then `/media/<dir>/<file>` wherever it is used                                                                                                                                                                                                                                                                                                                                                                                       |
+| add a collection         | `collections/<key>.json` (fields, records), then `{ "$collection": "<key>" }` in a list block or a `dynamic` slot                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| sell stays or activities | `verticals/journeys.json` (the offer: stays with units and rates, activities with departures, extras); its photos as media paths; the Journeys blocks draw it                                                                                                                                                                                                                                                                                                                                                                                              |
+| clear a value            | write it out: `null` where the format allows it, else the value you want. Deleting the key does nothing in Hlou: an absent optional field keeps Hlou's value                                                                                                                                                                                                                                                                                                                                                                                               |
+| rename a key             | avoid it. Hlou recognises two renames only: a page whose slug changed while its `path` stayed, and a section a `document` node still draws. Any other renamed key — a slot, a component, a collection, a field, a form, a record — is a deletion plus an addition: Hlou deletes the old row with its content (approval state, versions) and creates the new one, its values as drafts; the import report lists both. When you must, rename it everywhere it is used (`$slot`, the `<pageSlug>/<slotKey>` content keys in every locale), in the same change |
 
 ## Errors `pnpm hlou:compile` prints, and their fix
 
@@ -248,6 +499,7 @@ spec, and fails the run the same way.
 | `locale_disabled`       | the source locale is listed as disabled                                                                                                                                                                                                                                                                                            |
 | `font_unknown`          | a block's custom font with no custom face of that family in the theme                                                                                                                                                                                                                                                              |
 | `media_missing`         | no file under `public/media/` for that path: add it, or fix the path                                                                                                                                                                                                                                                               |
+| `vertical_unknown`      | a file in `verticals/` names no Hlou vertical: name it after the vertical, `journeys.json`                                                                                                                                                                                                                                         |
 | `records_not_allowed`   | records in a website-writable collection: remove them                                                                                                                                                                                                                                                                              |
 | `field_unknown`         | a record value, `$record` or form mapping naming a field the collection lacks                                                                                                                                                                                                                                                      |
 | `canvas_unrunnable`     | a block file imports what Hlou's canvas cannot run (`@/custom/…`, `next/*`, `next-intl`, `server-only`, `@/lib/…`, `@/site/…`) or declares an `async` component: move the code into `renderer/blocks/custom/<site>/` and pass its data as `$collection` / `$record` / `$slot` refs in the node's props (skill `hlou-code-variant`) |
