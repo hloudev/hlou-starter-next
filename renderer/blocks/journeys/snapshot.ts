@@ -56,6 +56,8 @@ export type JourneysSnapshotUnitType = {
   name: JourneysText;
   summary: JourneysText;
   description: JourneysText;
+  /** « Coup de cœur » per locale; absent before decision 397. */
+  badge?: JourneysText;
   amenities: Record<string, string[]>;
   bookingMode: 'instant' | 'request';
   maxAdults: number;
@@ -71,6 +73,8 @@ export type JourneysSnapshotExperience = {
   name: JourneysText;
   summary: JourneysText;
   description: JourneysText;
+  /** A short label per locale; absent before decision 397. */
+  badge?: JourneysText;
   durationMin: number;
   capacity: number;
   pricingMode: 'per_person' | 'per_group';
@@ -91,6 +95,10 @@ export type JourneysSnapshotExtra = {
   pricingUnit: OfferExtra['pricingUnit'];
   priceMinor: number;
   maxQty: number | null;
+  /** Its photo (one at most); absent before decision 397. */
+  mediaIds?: string[];
+  /** A Phosphor icon name; absent before decision 397. */
+  icon?: string | null;
 };
 
 export type JourneysSnapshot = {
@@ -184,6 +192,7 @@ const SOURCE_FIELDS: Record<JourneysSource, FieldDoc[]> = {
     field('name', 'text'),
     field('summary', 'text'),
     field('description', 'text'),
+    field('badge', 'text'),
     field('photo', 'media'),
     field('photos', 'media'),
     field('priceFrom', 'money'),
@@ -193,12 +202,31 @@ const SOURCE_FIELDS: Record<JourneysSource, FieldDoc[]> = {
     field('name', 'text'),
     field('summary', 'text'),
     field('description', 'text'),
+    field('badge', 'text'),
     field('photo', 'media'),
     field('photos', 'media'),
     field('priceFrom', 'money'),
     field('durationMin', 'number'),
   ],
-  extras: [field('name', 'text'), field('description', 'text'), field('price', 'money')],
+  extras: [
+    field('name', 'text'),
+    field('description', 'text'),
+    field('price', 'money'),
+    field('photo', 'media'),
+    field('icon', 'text'),
+    field('pricingUnit', 'text'),
+    field('maxQty', 'number'),
+  ],
+  offer: [
+    field('kind', 'text'),
+    field('name', 'text'),
+    field('summary', 'text'),
+    field('description', 'text'),
+    field('badge', 'text'),
+    field('photo', 'media'),
+    field('photos', 'media'),
+    field('priceFrom', 'money'),
+  ],
   property: [
     field('name', 'text'),
     field('summary', 'text'),
@@ -211,9 +239,47 @@ const SOURCE_FIELDS: Record<JourneysSource, FieldDoc[]> = {
   ],
 };
 
-/** « à partir de » as a money value a list block formats, or `null`. */
+/**
+ * « à partir de » as a money value a list block formats, or `null`. `basis` says
+ * what it counts (`unit`: a night of the unit, `person`: a night or a seat per person,
+ * decision 397); a money reader ignores it.
+ */
 function moneyFrom(priceFrom: PriceFrom | null, currency: string) {
-  return priceFrom ? { amount: priceFrom.amountMinor, currency } : null;
+  return priceFrom
+    ? { amount: priceFrom.amountMinor, currency, basis: priceFrom.basis ?? 'unit' }
+    : null;
+}
+
+/** A stay's record data, as `unitTypes` and `offer` give it. */
+function unitTypeData(unit: JourneysSnapshotUnitType, currency: string, read: JourneysReadContext) {
+  const photos = photosOf(unit.mediaIds, read);
+  return {
+    name: pickText(unit.name, read),
+    summary: pickText(unit.summary, read),
+    description: pickText(unit.description, read),
+    badge: pickText(unit.badge, read),
+    photo: photos[0] ?? null,
+    photos,
+    priceFrom: moneyFrom(unit.priceFrom, currency),
+  };
+}
+
+/** An activity's record data, as `experiences` and `offer` give it. */
+function experienceData(
+  experience: JourneysSnapshotExperience,
+  currency: string,
+  read: JourneysReadContext
+) {
+  const photos = photosOf(experience.mediaIds, read);
+  return {
+    name: pickText(experience.name, read),
+    summary: pickText(experience.summary, read),
+    description: pickText(experience.description, read),
+    badge: pickText(experience.badge, read),
+    photo: photos[0] ?? null,
+    photos,
+    priceFrom: moneyFrom(experience.priceFrom, currency),
+  };
 }
 
 /**
@@ -222,6 +288,8 @@ function moneyFrom(priceFrom: PriceFrom | null, currency: string) {
  * resolved against the site's media, « à partir de » as money — so a list
  * block draws it as it draws records. A record's `slug` is the entry's id
  * (`hrefTemplate: '/sejour?unit={slug}'`). `property` is a collection of one.
+ * `offer` (decision 397) is the stays then the activities, each in its position
+ * order, every record with `kind: 'stay' | 'activity'` and the fields both share.
  */
 export function resolveJourneysSource(
   data: JourneysSnapshot | null,
@@ -232,36 +300,36 @@ export function resolveJourneysSource(
   const records: ResolvedRecord[] = [];
   if (data && source === 'unitTypes') {
     for (const unit of data.unitTypes) {
-      const photos = photosOf(unit.mediaIds, read);
       records.push({
         id: unit.id,
         slug: unit.id,
-        data: {
-          name: pickText(unit.name, read),
-          summary: pickText(unit.summary, read),
-          description: pickText(unit.description, read),
-          photo: photos[0] ?? null,
-          photos,
-          priceFrom: moneyFrom(unit.priceFrom, currency),
-          maxOccupancy: unit.maxOccupancy,
-        },
+        data: { ...unitTypeData(unit, currency, read), maxOccupancy: unit.maxOccupancy },
       });
     }
   } else if (data && source === 'experiences') {
     for (const experience of data.experiences) {
-      const photos = photosOf(experience.mediaIds, read);
       records.push({
         id: experience.id,
         slug: experience.id,
         data: {
-          name: pickText(experience.name, read),
-          summary: pickText(experience.summary, read),
-          description: pickText(experience.description, read),
-          photo: photos[0] ?? null,
-          photos,
-          priceFrom: moneyFrom(experience.priceFrom, currency),
+          ...experienceData(experience, currency, read),
           durationMin: experience.durationMin,
         },
+      });
+    }
+  } else if (data && source === 'offer') {
+    for (const unit of data.unitTypes) {
+      records.push({
+        id: unit.id,
+        slug: unit.id,
+        data: { kind: 'stay', ...unitTypeData(unit, currency, read) },
+      });
+    }
+    for (const experience of data.experiences) {
+      records.push({
+        id: experience.id,
+        slug: experience.id,
+        data: { kind: 'activity', ...experienceData(experience, currency, read) },
       });
     }
   } else if (data && source === 'extras') {
@@ -273,6 +341,10 @@ export function resolveJourneysSource(
           name: pickText(extra.name, read),
           description: pickText(extra.description, read),
           price: { amount: extra.priceMinor, currency },
+          photo: photosOf(extra.mediaIds ?? [], read)[0] ?? null,
+          icon: extra.icon ?? '',
+          pricingUnit: extra.pricingUnit,
+          maxQty: extra.maxQty,
         },
       });
     }
@@ -343,6 +415,7 @@ export function journeysFirstPaint(
       name: pickText(unit.name, read),
       summary: orNull(pickText(unit.summary, read)),
       description: orNull(pickText(unit.description, read)),
+      badge: orNull(pickText(unit.badge, read)),
       amenities: unit.amenities?.[read.locale] ?? unit.amenities?.[read.source] ?? [],
       bookingMode: unit.bookingMode,
       maxAdults: unit.maxAdults,
@@ -360,6 +433,7 @@ export function journeysFirstPaint(
       name: pickText(experience.name, read),
       summary: orNull(pickText(experience.summary, read)),
       description: orNull(pickText(experience.description, read)),
+      badge: orNull(pickText(experience.badge, read)),
       durationMin: experience.durationMin,
       capacity: experience.capacity,
       pricingMode: experience.pricingMode,
@@ -400,6 +474,8 @@ export function journeysFirstPaint(
         pricingUnit: extra.pricingUnit,
         priceMinor: extra.priceMinor,
         maxQty: extra.maxQty,
+        mediaIds: extra.mediaIds ?? [],
+        icon: extra.icon ?? null,
       })),
       policies: [],
     },

@@ -75,7 +75,12 @@ type Guest = {
   message: string;
   /** ISO-2, or empty. */
   nationality: string;
+  /** The guests' dietary needs: asked with a board extra (decision 397). */
+  dietary: string;
 };
+
+/** The most a dietary line holds (the API's own limit). */
+const DIETARY_MAX = 500;
 
 /* -------------------------------------------------------------------------- */
 /*                                  CONSTANTS                                 */
@@ -319,6 +324,8 @@ function Field({
   autoComplete,
   wide,
   multiline,
+  hint,
+  maxLength,
 }: {
   id: string;
   label: string;
@@ -329,12 +336,17 @@ function Field({
   autoComplete?: string;
   wide?: boolean;
   multiline?: boolean;
+  /** A line under the field, read with it. */
+  hint?: string;
+  maxLength?: number;
 }): ReactElement {
+  const described = [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean);
   const props = {
     id,
     value,
+    maxLength,
     'aria-invalid': error ? true : undefined,
-    'aria-describedby': error ? `${id}-error` : undefined,
+    'aria-describedby': described.length ? described.join(' ') : undefined,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
   };
   return (
@@ -347,6 +359,11 @@ function Field({
       ) : (
         <input type={type} autoComplete={autoComplete} {...props} />
       )}
+      {hint ? (
+        <p id={`${id}-hint`} className="hl-jr-soft">
+          {hint}
+        </p>
+      ) : null}
       {error ? (
         <p id={`${id}-error`} className="hl-jr-error">
           {error}
@@ -399,6 +416,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     arrivalTime: '',
     message: '',
     nationality: '',
+    dietary: '',
   });
   /* The server's answer on the terms; `undefined` from an older API. */
   const [quoteTerms, setQuoteTerms] = useState<Term[] | undefined>(undefined);
@@ -422,6 +440,10 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const extraList = useMemo(
     () => extraChoices(extras, offer?.extras ?? []),
     [extras, offer?.extras]
+  );
+  /* Meals are in the booking: the kitchen wants to know what the guests eat (decision 397). */
+  const withBoard = (offer?.extras ?? []).some(
+    (extra) => extra.kind === 'board' && (extras[extra.id] ?? 0) > 0
   );
 
   /*
@@ -677,6 +699,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     setProblem('');
     /* The arrival time travels on its own, apart from the guest's words. */
     const note = guest.message.trim();
+    const dietary = withBoard ? guest.dietary.trim().slice(0, DIETARY_MAX) : '';
     const arrivalTime = WALL_TIME.test(guest.arrivalTime.trim()) ? guest.arrivalTime.trim() : '';
     const confirmation = new URL(hrefWith(view.hrefs.confirmation, {}), window.location.href);
     /* A change the steppers have not re-held yet (an experience just added): hold it now,
@@ -704,13 +727,20 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
           ...(guest.nationality ? { nationality: guest.nationality } : {}),
         },
         ...(note ? { guestNote: note } : {}),
+        ...(dietary ? { dietary } : {}),
         ...(stay && arrivalTime ? { arrivalTime } : {}),
         locale,
         ...(terms.length > 0 ? { acceptPolicies: agree } : {}),
-        payment:
-          picked === 'at_property' || picked === 'bank_transfer'
-            ? { method: picked, amount: 'deposit' }
-            : { method: 'online', amount: picked === 'full' ? 'full' : 'deposit' },
+        /* A request shows no way to pay: it names none, and the owner picks on accepting
+           (decision 397 keeps only what a guest chose). */
+        ...(request
+          ? {}
+          : {
+              payment:
+                picked === 'at_property' || picked === 'bank_transfer'
+                  ? { method: picked, amount: 'deposit' }
+                  : { method: 'online', amount: picked === 'full' ? 'full' : 'deposit' },
+            }),
         returnUrl: confirmation.href,
         quotedTotalMinor: quote.totalMinor,
       });
@@ -1045,6 +1075,18 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
                   {m.nationalityHint}
                 </p>
               </div>
+            ) : null}
+            {withBoard ? (
+              <Field
+                id={fieldId('dietary')}
+                label={m.dietary}
+                hint={m.dietaryHint}
+                value={guest.dietary}
+                onChange={set('dietary')}
+                maxLength={DIETARY_MAX}
+                wide
+                multiline
+              />
             ) : null}
             <Field
               id={fieldId('message')}

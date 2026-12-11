@@ -118,8 +118,15 @@ export function isStateRef(value: unknown): value is StateRef {
 /**
  * What a `{ $journeys }` binding reads: the Hlou Journeys
  * offer the site snapshot carries (`snapshot.verticals.journeys`), read-only.
+ * `offer` (decision 397): the stays then the activities, each with its `kind`.
  */
-export const JOURNEYS_SOURCES = ['unitTypes', 'experiences', 'extras', 'property'] as const;
+export const JOURNEYS_SOURCES = [
+  'unitTypes',
+  'experiences',
+  'extras',
+  'property',
+  'offer',
+] as const;
 export type JourneysSource = (typeof JOURNEYS_SOURCES)[number];
 
 export function isJourneysRef(value: unknown): value is JourneysRef {

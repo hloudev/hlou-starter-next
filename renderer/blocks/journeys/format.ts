@@ -84,6 +84,19 @@ export function clock(instant: string, locale: string): string {
   }).format(date);
 }
 
+/** « mer. 5 déc., 14:52 »: a deadline days away (a transfer's), in the visitor's zone. */
+export function dayClock(instant: string, locale: string): string {
+  const date = new Date(instant);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
 /** « 16:30 »: a departure's local start, read from its ISO instant in the property's zone. */
 export function departureTime(startsAt: string, timezone: string, locale: string): string {
   const date = new Date(startsAt);

@@ -105,6 +105,9 @@ export type JourneysMessages = {
   /** The guest's nationality: the tourist tax reads it. */
   nationality: string;
   nationalityHint: string;
+  /** The guests' dietary needs: asked when a board extra is in the booking (decision 397). */
+  dietary: string;
+  dietaryHint: string;
   agree: string;
   required: string;
   invalidEmail: string;
@@ -160,6 +163,17 @@ export type JourneysMessages = {
     checking: string;
     notFound: string;
     paidLabel: string;
+    /** The bank details a transfer goes to (`booking.transfer`, decision 397). */
+    bank: {
+      title: string;
+      holder: string;
+      bank: string;
+      iban: string;
+      bic: string;
+      reference: string;
+      amount: string;
+      deadline: string;
+    };
   };
   directions: { title: string; open: string; call: string; whatsapp: string; gps: string };
 };
@@ -248,6 +262,8 @@ const FR: JourneysMessages = {
   message: 'Un mot pour nous',
   nationality: 'Nationalité',
   nationalityHint: 'Pour la taxe de séjour.',
+  dietary: 'Régime alimentaire, allergies',
+  dietaryHint: 'Végétarien, sans gluten, une allergie : dites-le à la cuisine.',
   agree: 'J’accepte ces conditions.',
   required: 'À remplir',
   invalidEmail: 'Adresse e-mail invalide',
@@ -304,6 +320,16 @@ const FR: JourneysMessages = {
     checking: 'On vérifie votre paiement…',
     notFound: 'Cette réservation est introuvable.',
     paidLabel: 'Payé',
+    bank: {
+      title: 'Le virement à faire',
+      holder: 'Titulaire',
+      bank: 'Banque',
+      iban: 'IBAN',
+      bic: 'BIC',
+      reference: 'Référence',
+      amount: 'Montant',
+      deadline: 'Avant le',
+    },
   },
   directions: {
     title: 'Comment venir',
@@ -392,6 +418,8 @@ const EN: JourneysMessages = {
   message: 'A note for us',
   nationality: 'Nationality',
   nationalityHint: 'For the tourist tax.',
+  dietary: 'Dietary needs, allergies',
+  dietaryHint: 'Vegetarian, gluten-free, an allergy: tell the kitchen.',
   agree: 'I accept these terms.',
   required: 'Required',
   invalidEmail: 'Invalid email address',
@@ -446,6 +474,16 @@ const EN: JourneysMessages = {
     checking: 'Checking your payment…',
     notFound: 'This booking can’t be found.',
     paidLabel: 'Paid',
+    bank: {
+      title: 'The transfer to make',
+      holder: 'Account holder',
+      bank: 'Bank',
+      iban: 'IBAN',
+      bic: 'BIC',
+      reference: 'Reference',
+      amount: 'Amount',
+      deadline: 'Before',
+    },
   },
   directions: {
     title: 'Getting here',
@@ -559,6 +597,8 @@ const AR: JourneysMessages = {
   message: 'كلمة لنا',
   nationality: 'الجنسية',
   nationalityHint: 'من أجل ضريبة الإقامة.',
+  dietary: 'النظام الغذائي، الحساسية',
+  dietaryHint: 'نباتي، بدون غلوتين، حساسية: أخبر المطبخ.',
   agree: 'أوافق على هذه الشروط.',
   required: 'مطلوب',
   invalidEmail: 'عنوان بريد إلكتروني غير صالح',
@@ -613,6 +653,16 @@ const AR: JourneysMessages = {
     checking: 'نتحقّق من الدفع…',
     notFound: 'لم نعثر على هذا الحجز.',
     paidLabel: 'مدفوع',
+    bank: {
+      title: 'التحويل المطلوب',
+      holder: 'صاحب الحساب',
+      bank: 'البنك',
+      iban: 'IBAN',
+      bic: 'BIC',
+      reference: 'المرجع',
+      amount: 'المبلغ',
+      deadline: 'قبل',
+    },
   },
   directions: {
     title: 'كيف تصل',

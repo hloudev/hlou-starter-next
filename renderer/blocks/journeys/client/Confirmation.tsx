@@ -12,7 +12,7 @@ import type { View } from './shared';
 import { Icon, moneyOf, Pending, Problem, useOffer, useQuery, whatsappHref } from './shared';
 
 import { BOOKING_PARAM, getBooking, PAYMENT_FAILED_PARAM, postBooking } from '../api';
-import { clock, dayRange, fill } from '../format';
+import { clock, dayClock, dayRange, fill } from '../format';
 
 /* -------------------------------------------------------------------------- */
 /*                                  CONSTANTS                                 */
@@ -43,7 +43,7 @@ export function confirmationVariant(
     return booking.paidMinor > 0 ? 'deposit' : 'later';
   }
   if (booking.status === 'pending_payment') {
-    if (flags.transfer) return 'transfer';
+    if (flags.transfer || booking.transfer) return 'transfer';
     return flags.failed || flags.settled ? 'failed' : 'checking';
   }
   return 'lapsed';
@@ -205,6 +205,36 @@ export function ConfirmationView({ view }: { view: View }): ReactElement {
               </div>
             </div>
           ) : null}
+        </div>
+      ) : null}
+      {variant === 'transfer' && booking.transfer ? (
+        <div className="hl-jr-card hl-jr-recap" aria-label={d.bank.title}>
+          <p className="hl-jr-label">{d.bank.title}</p>
+          {(
+            [
+              [d.bank.amount, money(booking.transfer.amountMinor), false],
+              [d.bank.holder, booking.transfer.holder, false],
+              [d.bank.bank, booking.transfer.bank, false],
+              [d.bank.iban, booking.transfer.iban, true],
+              [d.bank.bic, booking.transfer.bic, true],
+              [d.bank.reference, booking.transfer.reference, true],
+              [
+                d.bank.deadline,
+                booking.transfer.deadline ? dayClock(booking.transfer.deadline, locale) : '',
+                false,
+              ],
+            ] as Array<[string, string, boolean]>
+          )
+            .filter(([, value]) => value)
+            .map(([label, value, code]) => (
+              <div key={label} className="hl-jr-line">
+                <span>{label}</span>
+                <span className={code ? 'hl-jr-num' : undefined} dir={code ? 'ltr' : undefined}>
+                  {value}
+                </span>
+              </div>
+            ))}
+          {booking.transfer.note ? <p className="hl-jr-soft">{booking.transfer.note}</p> : null}
         </div>
       ) : null}
       {variant === 'failed' && booking.canPay ? (
