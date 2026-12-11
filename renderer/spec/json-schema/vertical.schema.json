@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hlou.app/schemas/site-spec/v1/vertical.schema.json",
+  "title": "Hlou site spec, format 1: hlou/site/verticals/<vertical>.json (the envelope; the body is the vertical’s)",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "The JSON Schema this file follows.",
+      "type": "string"
+    },
+    "format": {
+      "type": "number",
+      "const": 1
+    }
+  },
+  "required": ["format"],
+  "additionalProperties": {}
+}

@@ -9,6 +9,7 @@ import type {
   SiteSpecContent,
   SiteSpecPage,
   SiteSpecSite,
+  SiteSpecVertical,
   SpecDocument,
   SpecSlot,
 } from './schema';
@@ -16,13 +17,16 @@ import { withBlockDefaults } from './block-props';
 import { siteSpecLockSchema } from './lock';
 import {
   isSiteSpecMediaPath,
+  isSiteSpecVerticalKey,
   parseSiteSpecContentKey,
   parseSiteSpecPath,
   SITE_SPEC_LOCK_PATH,
   SITE_SPEC_ROOT,
   SITE_SPEC_SITE_PATH,
   SITE_SPEC_SITE_SCOPE,
+  SITE_SPEC_VERTICALS,
   siteSpecMediaFile,
+  siteSpecVerticalPath,
 } from './paths';
 import {
   DUPLICATE_KEY_CODE,
@@ -30,6 +34,7 @@ import {
   siteSpecContentSchema,
   siteSpecPageSchema,
   siteSpecSiteSchema,
+  siteSpecVerticalSchema,
   specCollectionKeySchema,
   specLocaleSchema,
   specPageSlugSchema,
@@ -99,6 +104,8 @@ export const SITE_SPEC_ERROR_CODES = [
   'records_not_allowed',
   /** A record value, `$record` or form mapping naming a field the collection lacks. */
   'field_unknown',
+  /** `verticals/<key>.json` naming no vertical Hlou ships (decision 395). */
+  'vertical_unknown',
 ] as const;
 export type SiteSpecErrorCode = (typeof SITE_SPEC_ERROR_CODES)[number];
 
@@ -118,6 +125,11 @@ export interface SiteSpec {
   pages: Record<string, SiteSpecPage>;
   content: Record<string, SiteSpecContent>;
   collections: Record<string, SiteSpecCollection>;
+  /**
+   * Each vertical's file by key (decision 395), envelope and body: the body is
+   * the vertical's to validate (`siteSpecVerticalBody`).
+   */
+  verticals: Record<string, SiteSpecVertical>;
   lock: SiteSpecLock | null;
 }
 
@@ -204,6 +216,7 @@ export function validateSiteSpec(files: SiteSpecFiles): SiteSpecValidation {
   const pages: Record<string, SiteSpecPage> = {};
   const content: Record<string, SiteSpecContent> = {};
   const collections: Record<string, SiteSpecCollection> = {};
+  const verticals: Record<string, SiteSpecVertical> = {};
   /** Files that did not parse: their cross-file checks are skipped, not guessed. */
   let incomplete = false;
 
@@ -215,7 +228,7 @@ export function validateSiteSpec(files: SiteSpecFiles): SiteSpecValidation {
         file,
         [],
         'file_unknown',
-        `Not a site spec file: the spec is site.json, pages/<slug>.json, content/<locale>.json and collections/<key>.json under ${SITE_SPEC_ROOT}/`
+        `Not a site spec file: the spec is site.json, pages/<slug>.json, content/<locale>.json, collections/<key>.json and verticals/<vertical>.json under ${SITE_SPEC_ROOT}/`
       );
       continue;
     }
@@ -254,6 +267,20 @@ export function validateSiteSpec(files: SiteSpecFiles): SiteSpecValidation {
         else incomplete = true;
         break;
       }
+      case 'vertical': {
+        if (!isSiteSpecVerticalKey(ref.key)) {
+          report.add(
+            file,
+            [],
+            'vertical_unknown',
+            `No vertical "${ref.key}": a spec carries ${SITE_SPEC_VERTICALS.map((key) => siteSpecVerticalPath(key).slice(SITE_SPEC_ROOT.length + 1)).join(', ')}`
+          );
+          continue;
+        }
+        const vertical = parseWith(report, file, siteSpecVerticalSchema, json.value);
+        if (vertical) verticals[ref.key] = vertical;
+        break;
+      }
     }
   }
 
@@ -261,7 +288,7 @@ export function validateSiteSpec(files: SiteSpecFiles): SiteSpecValidation {
     report.add(SITE_SPEC_SITE_PATH, [], 'file_missing', 'The spec has no site.json');
   }
 
-  const parsed = { site, pages, content, collections, lock };
+  const parsed = { site, pages, content, collections, verticals, lock };
   if (site) checkAcrossFiles(report, { ...parsed, site }, files, incomplete);
 
   if (report.errors.length > 0) return { ok: false, errors: report.errors, spec: null };
@@ -874,5 +901,9 @@ function checkMedia(ctx: Context) {
   }
   for (const [key, collection] of Object.entries(ctx.spec.collections)) {
     visit(`${SITE_SPEC_ROOT}/collections/${key}.json`, [], collection);
+  }
+  /* A vertical's body names media the same way (its photos): they travel too. */
+  for (const [key, vertical] of Object.entries(ctx.spec.verticals)) {
+    visit(siteSpecVerticalPath(key), [], vertical);
   }
 }

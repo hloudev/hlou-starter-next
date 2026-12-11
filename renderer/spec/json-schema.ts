@@ -10,6 +10,7 @@ import {
   siteSpecContentSchema,
   siteSpecPageSchema,
   siteSpecSiteSchema,
+  siteSpecVerticalSchema,
 } from './schema';
 
 /* -------------------------------------------------------------------------- */
@@ -22,13 +23,14 @@ import {
  * `./json-schema/<kind>.schema.json` (vendored with the renderer, so a
  * starter's editor finds them offline at `renderer/spec/json-schema/`), and a
  * test keeps them current. Structure only: references, block props and media
- * are `validateSiteSpec`'s.
+ * are `validateSiteSpec`'s, and a vertical file's body is its vertical's.
  */
 export const SITE_SPEC_JSON_SCHEMA_KINDS = [
   'site',
   'page',
   'content',
   'collection',
+  'vertical',
   'lock',
 ] as const;
 export type SiteSpecJsonSchemaKind = (typeof SITE_SPEC_JSON_SCHEMA_KINDS)[number];
@@ -56,6 +58,11 @@ const SOURCES: Record<SiteSpecJsonSchemaKind, { schema: z.ZodType; title: string
   collection: {
     schema: siteSpecCollectionSchema,
     title: 'Hlou site spec, format 1: hlou/site/collections/<key>.json',
+  },
+  vertical: {
+    schema: siteSpecVerticalSchema,
+    title:
+      'Hlou site spec, format 1: hlou/site/verticals/<vertical>.json (the envelope; the body is the vertical’s)',
   },
   lock: {
     schema: siteSpecLockSchema,

@@ -25,6 +25,20 @@ export const SITE_SPEC_SITE_PATH = `${SITE_SPEC_ROOT}/site.json`;
 export const SITE_SPEC_PAGES_DIR = `${SITE_SPEC_ROOT}/pages`;
 export const SITE_SPEC_CONTENT_DIR = `${SITE_SPEC_ROOT}/content`;
 export const SITE_SPEC_COLLECTIONS_DIR = `${SITE_SPEC_ROOT}/collections`;
+/** A vertical's own data (decision 395): `verticals/<key>.json`, one file per vertical. */
+export const SITE_SPEC_VERTICALS_DIR = `${SITE_SPEC_ROOT}/verticals`;
+
+/**
+ * The verticals a spec may carry a file for (decision 395). A literal copy of
+ * `VERTICALS` in `@hlou/contracts/verticals`, since the renderer imports no
+ * `@hlou/*`; a contracts test keeps the two equal.
+ */
+export const SITE_SPEC_VERTICALS = ['journeys'] as const;
+export type SiteSpecVerticalKey = (typeof SITE_SPEC_VERTICALS)[number];
+
+export function isSiteSpecVerticalKey(value: string): value is SiteSpecVerticalKey {
+  return (SITE_SPEC_VERTICALS as readonly string[]).includes(value);
+}
 
 /** Where a medium's bytes sit in the starter: `/media/a/b.png` → `public/media/a/b.png`. */
 export const SITE_SPEC_MEDIA_DIR = 'public/media';
@@ -53,6 +67,10 @@ export function siteSpecContentPath(locale: string): string {
 
 export function siteSpecCollectionPath(key: string): string {
   return `${SITE_SPEC_COLLECTIONS_DIR}/${key}.json`;
+}
+
+export function siteSpecVerticalPath(key: string): string {
+  return `${SITE_SPEC_VERTICALS_DIR}/${key}.json`;
 }
 
 export function isSiteSpecMediaPath(value: unknown): value is string {
@@ -85,6 +103,7 @@ export type SiteSpecFileRef =
   | { kind: 'page'; slug: string }
   | { kind: 'content'; locale: string }
   | { kind: 'collection'; key: string }
+  | { kind: 'vertical'; key: string }
   | { kind: 'lock' };
 
 /**
@@ -95,10 +114,11 @@ export type SiteSpecFileRef =
 export function parseSiteSpecPath(path: string): SiteSpecFileRef | null {
   if (path === SITE_SPEC_LOCK_PATH) return { kind: 'lock' };
   if (path === SITE_SPEC_SITE_PATH) return { kind: 'site' };
-  const match = /^hlou\/site\/(pages|content|collections)\/([^/]+)\.json$/.exec(path);
+  const match = /^hlou\/site\/(pages|content|collections|verticals)\/([^/]+)\.json$/.exec(path);
   if (!match) return null;
   const [, dir, name = ''] = match;
   if (dir === 'pages') return { kind: 'page', slug: name };
   if (dir === 'content') return { kind: 'content', locale: name };
+  if (dir === 'verticals') return { kind: 'vertical', key: name };
   return { kind: 'collection', key: name };
 }

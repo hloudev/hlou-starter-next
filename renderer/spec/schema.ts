@@ -710,3 +710,30 @@ export const siteSpecCollectionSchema = z
     checkUnique(ctx, collection.records, (row) => row.key, ['records']);
   });
 export type SiteSpecCollection = z.infer<typeof siteSpecCollectionSchema>;
+
+/* -------------------------------------------------------------------------- */
+/*                                  Verticals                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * `hlou/site/verticals/<key>.json` (decision 395): a vertical's own data, its
+ * offer for Journeys. The format checks the envelope only — `format`, and the
+ * file's name naming a vertical (`SITE_SPEC_VERTICALS`). Every other key is
+ * the vertical's body, which the vertical validates with its own schema on
+ * import (`SpecVerticalContributor` in `@hlou/contracts/verticals`).
+ */
+export const siteSpecVerticalSchema = z.looseObject({
+  $schema,
+  format: z.literal(SITE_SPEC_FORMAT),
+});
+export type SiteSpecVertical = z.infer<typeof siteSpecVerticalSchema>;
+
+/** The envelope's own keys: what is left once they are taken out is the vertical's body. */
+export const SITE_SPEC_VERTICAL_ENVELOPE_KEYS = ['$schema', 'format'] as const;
+
+/** A vertical file's body: the file without its envelope (`$schema`, `format`). */
+export function siteSpecVerticalBody(file: SiteSpecVertical): Record<string, unknown> {
+  const body: Record<string, unknown> = { ...file };
+  for (const key of SITE_SPEC_VERTICAL_ENVELOPE_KEYS) delete body[key];
+  return body;
+}
