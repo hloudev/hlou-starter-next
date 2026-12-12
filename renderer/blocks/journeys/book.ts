@@ -91,7 +91,16 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FIRST_NAME = new Set(['firstname', 'prenom', 'prénom', 'givenname']);
 const LAST_NAME = new Set(['lastname', 'nom', 'familyname', 'surname']);
 const FULL_NAME = new Set(['name', 'fullname', 'nomcomplet']);
-const NOTE = new Set(['note', 'message', 'comment', 'comments', 'remarks', 'remarques']);
+const NOTE = new Set([
+  'note',
+  'notes',
+  'message',
+  'comment',
+  'comments',
+  'commentaire',
+  'remarks',
+  'remarques',
+]);
 const DIETARY = new Set(['dietary', 'diet', 'allergies', 'regime', 'régime']);
 
 /* -------------------------------------------------------------------------- */

@@ -136,7 +136,7 @@ export function ConfirmationView({ view }: { view: View }): ReactElement {
       'clock',
       'wait',
       fill(d.later, { name }),
-      fill(d.transferLead, { amount: money(due) }),
+      fill(d.transferLead, { amount: money(booking.transfer?.amountMinor ?? due) }),
     ],
     request: ['hourglass', 'wait', fill(d.request, { name }), fill(d.requestLead, { time: until })],
     failed: ['x', 'bad', d.failed, fill(d.failedLead, { time: until })],
