@@ -134,7 +134,10 @@ export function coerceValue(
       if (raw === null) return null;
       if (typeof raw !== 'string') return undefined;
       const known = field.options.some((option) => option.value === raw) || raw in def.catalog;
-      return known ? raw : undefined;
+      if (known) return raw;
+      /* A Journeys record named by its spec key (`?stay=dune`): its id, which changes per import. */
+      const named = field.options.find((option) => def.catalog[option.value]?.key === raw);
+      return named?.value;
     }
     case 'date': {
       if (raw === null) return null;

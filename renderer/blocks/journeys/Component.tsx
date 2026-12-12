@@ -199,6 +199,7 @@ export function BookIsland({
     ...(book.method ? { method: book.method } : {}),
     ...(book.dietary ? { dietary: book.dietary } : {}),
     ...(book.note ? { note: book.note } : {}),
+    ...(book.terms ? { terms: book.terms } : {}),
     childAge: book.childAge ?? BOOK_CHILD_AGE,
     confirmationHref: book.confirmationHref,
     ...(book.requestHref ? { requestHref: book.requestHref } : {}),

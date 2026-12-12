@@ -77,6 +77,8 @@ export type BookIslandConfig = {
   method?: string;
   dietary?: string;
   note?: string;
+  /** The boolean path the guest's consent is read from; absent: the scope's `terms` field, if any. */
+  terms?: string;
   childAge: number;
   confirmationHref: string;
   requestHref?: string;

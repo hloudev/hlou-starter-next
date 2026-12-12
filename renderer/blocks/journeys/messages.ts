@@ -33,6 +33,8 @@ export type JourneysMessages = {
   adults: PluralForms;
   children: PluralForms;
   people: PluralForms;
+  /** An extra priced by the vehicle (a transfer): « 1 véhicule ». */
+  vehicles: PluralForms;
   seatsLeft: PluralForms;
   arrival: string;
   departure: string;
@@ -109,6 +111,8 @@ export type JourneysMessages = {
   dietary: string;
   dietaryHint: string;
   agree: string;
+  /** A site's own wizard booked without its terms ticked (`TERMS_NOT_ACCEPTED`). */
+  termsRequired: string;
   required: string;
   invalidEmail: string;
   payDeposit: string;
@@ -140,6 +144,8 @@ export type JourneysMessages = {
   rehold: string;
   error: string;
   retry: string;
+  /** The checkout's price did not come back: said above its « retry ». */
+  quoteError: string;
   nothingChosen: string;
   goneTitle: string;
   goneLead: string;
@@ -198,6 +204,7 @@ const FR: JourneysMessages = {
   adults: { one: '{n} adulte', other: '{n} adultes' },
   children: { one: '{n} enfant', other: '{n} enfants' },
   people: { one: '{n} personne', other: '{n} personnes' },
+  vehicles: { one: '{n} véhicule', other: '{n} véhicules' },
   seatsLeft: { one: '{n} place', other: '{n} places' },
   arrival: 'Arrivée',
   departure: 'Départ',
@@ -265,6 +272,7 @@ const FR: JourneysMessages = {
   dietary: 'Régime alimentaire, allergies',
   dietaryHint: 'Végétarien, sans gluten, une allergie : dites-le à la cuisine.',
   agree: 'J’accepte ces conditions.',
+  termsRequired: 'Acceptez les conditions pour réserver.',
   required: 'À remplir',
   invalidEmail: 'Adresse e-mail invalide',
   payDeposit: 'Acompte de {percent} %',
@@ -295,6 +303,7 @@ const FR: JourneysMessages = {
   rehold: 'Reprendre ces dates',
   error: 'Quelque chose n’a pas marché. Rien n’a été débité.',
   retry: 'Réessayer',
+  quoteError: 'Le prix n’a pas pu être calculé.',
   nothingChosen: 'Choisissez d’abord un hébergement ou une activité.',
   goneTitle: 'Ces dates viennent de partir.',
   goneLead:
@@ -354,6 +363,7 @@ const EN: JourneysMessages = {
   adults: { one: '{n} adult', other: '{n} adults' },
   children: { one: '{n} child', other: '{n} children' },
   people: { one: '{n} person', other: '{n} people' },
+  vehicles: { one: '{n} vehicle', other: '{n} vehicles' },
   seatsLeft: { one: '{n} seat left', other: '{n} seats left' },
   arrival: 'Arrival',
   departure: 'Departure',
@@ -421,6 +431,7 @@ const EN: JourneysMessages = {
   dietary: 'Dietary needs, allergies',
   dietaryHint: 'Vegetarian, gluten-free, an allergy: tell the kitchen.',
   agree: 'I accept these terms.',
+  termsRequired: 'Accept the terms to book.',
   required: 'Required',
   invalidEmail: 'Invalid email address',
   payDeposit: '{percent}% deposit',
@@ -451,6 +462,7 @@ const EN: JourneysMessages = {
   rehold: 'Hold these dates again',
   error: 'Something went wrong. Nothing was charged.',
   retry: 'Try again',
+  quoteError: 'The price could not be worked out.',
   nothingChosen: 'Choose a stay or an activity first.',
   goneTitle: 'Those dates were just taken.',
   goneLead: 'Someone booked the last place while you were choosing. Nothing was charged.',
@@ -527,6 +539,13 @@ const AR: JourneysMessages = {
     other: '{n} طفل',
   },
   people: { one: 'شخص واحد', two: 'شخصان', few: '{n} أشخاص', many: '{n} شخصًا', other: '{n} شخص' },
+  vehicles: {
+    one: 'مركبة واحدة',
+    two: 'مركبتان',
+    few: '{n} مركبات',
+    many: '{n} مركبة',
+    other: '{n} مركبة',
+  },
   seatsLeft: {
     one: 'مقعد واحد',
     two: 'مقعدان',
@@ -600,6 +619,7 @@ const AR: JourneysMessages = {
   dietary: 'النظام الغذائي، الحساسية',
   dietaryHint: 'نباتي، بدون غلوتين، حساسية: أخبر المطبخ.',
   agree: 'أوافق على هذه الشروط.',
+  termsRequired: 'وافق على الشروط لإتمام الحجز.',
   required: 'مطلوب',
   invalidEmail: 'عنوان بريد إلكتروني غير صالح',
   payDeposit: 'عربون {percent}٪',
@@ -630,6 +650,7 @@ const AR: JourneysMessages = {
   rehold: 'احجز هذه التواريخ من جديد',
   error: 'حدث خطأ. لم يُخصم شيء.',
   retry: 'إعادة المحاولة',
+  quoteError: 'تعذّر حساب السعر.',
   nothingChosen: 'اختر إقامة أو نشاطًا أولًا.',
   goneTitle: 'حُجزت هذه التواريخ للتو.',
   goneLead: 'حجز أحدهم آخر مكان بينما كنت تختار. لم يُخصم شيء.',

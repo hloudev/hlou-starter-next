@@ -5,11 +5,11 @@
 import type { BookFormInput, BookResult } from '../../state/book-bridge';
 import type { CatalogEntry, LineItem, LinesValue } from '../../state/schema';
 import type { ScopeStore } from '../../state/store';
-import type { ApiTarget, CheckoutAnswer, Departure, Quote, Selection } from './api';
+import type { ApiTarget, CheckoutAnswer, Departure, Quote, QuoteLine, Selection } from './api';
 import type { BookIslandConfig } from './island-props';
 import type { JourneysMessages } from './messages';
 import { BOOKING_ERRORS, BOOKING_PARAM, BookingApiError, getBooking, postBooking } from './api';
-import { fill, isStayDay, money, shiftDay } from './format';
+import { fill, isStayDay, money, plural, shiftDay } from './format';
 
 import { registerBooker } from '../../state/book-bridge';
 
@@ -84,6 +84,9 @@ export const QUOTE_DEBOUNCE_MS = 350;
 
 /** The channel the quote is written to: `$state: 'quote.total'`. */
 export const QUOTE_CHANNEL = 'quote';
+
+/** The scope's boolean field a booking reads the guest's consent from when `book.terms` names none. */
+export const TERMS_FIELD = 'terms';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -301,18 +304,53 @@ export function guestOf(input: BookFormInput): BookGuest | null {
 }
 
 /**
+ * How much of an extra a quote line counts, in the unit the extra is priced
+ * by (the line's key ends with it): « × 2 personnes », « 2 personnes × 3
+ * nuits », « × 1 véhicule », « × 3 nuits »; an extra priced by the stay says
+ * its number alone.
+ */
+export function extraDetail(
+  line: Pick<QuoteLine, 'key' | 'params' | 'quantity'>,
+  messages: Pick<JourneysMessages, 'people' | 'nights' | 'vehicles'>,
+  locale: string
+): string {
+  const whole = (value: unknown, fallback: number) =>
+    typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : fallback;
+  const unit = line.key.split('.').pop() ?? '';
+  const nights = whole(line.params.nights, 1);
+  const qty = whole(line.params.qty, Math.max(1, Math.round(line.quantity / nights)));
+  switch (unit) {
+    case 'person':
+      return `× ${plural(qty, messages.people, locale)}`;
+    case 'person_night':
+      return `${plural(qty, messages.people, locale)} × ${plural(nights, messages.nights, locale)}`;
+    case 'vehicle':
+      return `× ${plural(qty, messages.vehicles, locale)}`;
+    case 'night':
+      return qty > 1
+        ? `${qty} × ${plural(nights, messages.nights, locale)}`
+        : `× ${plural(nights, messages.nights, locale)}`;
+    default:
+      return `× ${qty}`;
+  }
+}
+
+/**
  * The quote as the scope reads it (`quote.total`, `quote.deposit`,
  * `quote.balance`, `quote.stay`, `quote.tax`: money; `quote.lines`: every
  * line, `quote.extras`: the extras only, as `lines` values the summary draws;
  * `quote.status`). Lines are titled from the scope's catalog: a stay's
  * nights by its unit type, an extra by its name, an activity's seats by
- * its experience, the tourist tax by its words.
+ * its experience, the tourist tax by its words. An extra's line says its
+ * own unit (`detail`, `extraDetail`), which the summary draws in place of
+ * its one unit word.
  */
 export function quoteChannel(
   status: QuoteStatus,
   quote: Quote | null,
   catalog: Readonly<Record<string, CatalogEntry>>,
-  messages: Pick<JourneysMessages, 'taxLine'>
+  messages: Pick<JourneysMessages, 'taxLine' | 'people' | 'nights' | 'vehicles'>,
+  locale = 'fr'
 ): Record<string, unknown> {
   if (!quote) {
     const none: LinesValue = { items: [], total: 0 };
@@ -349,7 +387,18 @@ export function quoteChannel(
     if (item) {
       item.qty += qty;
       item.amount = (item.amount ?? 0) + line.amountMinor;
-    } else groups.set(id, { id, title, qty, unit: null, amount: line.amountMinor });
+      /* Two lines in one row: no single count says both. */
+      delete item.detail;
+    } else {
+      groups.set(id, {
+        id,
+        title,
+        qty,
+        unit: null,
+        amount: line.amountMinor,
+        ...(line.kind === 'extra' ? { detail: extraDetail(line, messages, locale) } : {}),
+      });
+    }
   }
   const items = [...groups.values()].map((item) => ({
     ...item,
@@ -395,6 +444,8 @@ export function bookErrorText(
       return `${messages.state.soonTitle}. ${messages.state.soonBody}`;
     case BOOKING_ERRORS.closed:
       return `${messages.state.closedTitle}. ${messages.state.closedBody}`;
+    case BOOKING_ERRORS.termsNotAccepted:
+      return messages.termsRequired;
     case 'NOTHING':
       return messages.nothingChosen;
     default:
@@ -427,7 +478,12 @@ function errorCode(error: unknown): string {
  * bookings — hold, then checkout (a lost hold is taken again once), then
  * the payment link or the confirmation page (`?booking=`). A failure tells
  * the scope (`failed`, with its code) and answers the form with its words.
- * Returns the stop.
+ * The hold outlives a failed checkout: the next booking of the same nights
+ * and seats checks out with it, and another selection takes it over
+ * (`replaces`), so the guest never holds twice. The guest's consent
+ * (`acceptPolicies`) is read from the scope: `book.terms`, else its boolean
+ * field `terms`; a scope with neither sends `true`, as before the path
+ * existed. Returns the stop.
  */
 export function startBooking(options: BookingOptions): () => void {
   const { store, config, target, messages, locale } = options;
@@ -441,9 +497,18 @@ export function startBooking(options: BookingOptions): () => void {
   let seq = 0;
   /* The last quote and the selection it priced. */
   let priced: { key: string; quote: Quote } | null = null;
+  /* The live hold and what it holds: kept after a failed checkout, given back
+     when the selection changes (`replaces`), forgotten once it books or is lost. */
+  let held: { id: string; key: string } | null = null;
+  /* Where the guest's consent is read: the path named, else the scope's own `terms` box. */
+  const termsPath =
+    config.terms ??
+    (store.def.fields.some((field) => field.key === TERMS_FIELD && field.type === 'boolean')
+      ? TERMS_FIELD
+      : null);
 
   const put = (status: QuoteStatus, quote: Quote | null) =>
-    store.put(QUOTE_CHANNEL, quoteChannel(status, quote, catalog, messages));
+    store.put(QUOTE_CHANNEL, quoteChannel(status, quote, catalog, messages, locale));
 
   const planNow = () => bookPlanOf(store.read, catalog, config);
 
@@ -511,6 +576,32 @@ export function startBooking(options: BookingOptions): () => void {
     timer = setTimeout(() => void refresh(plan, key, mine), debounceMs);
   };
 
+  /**
+   * The hold a checkout of `selection` names: the live one while it holds the
+   * same nights and seats, else a new one that takes the live one over. A live
+   * hold the server no longer knows is forgotten, and the selection held afresh.
+   */
+  const holdFor = async (selection: Selection): Promise<string> => {
+    const key = JSON.stringify([selection.stays, selection.seats]);
+    if (held?.key === key) return held.id;
+    const take = (replaces?: string) =>
+      postBooking<{ holdId: string }>(target, 'holds', {
+        stays: selection.stays,
+        seats: selection.seats,
+        ...(replaces ? { replaces } : {}),
+      });
+    let answer: { holdId: string };
+    try {
+      answer = await take(held?.id);
+    } catch (error) {
+      if (!held || errorCode(error) !== BOOKING_ERRORS.holdExpired) throw error;
+      held = null;
+      answer = await take();
+    }
+    held = { id: answer.holdId, key };
+    return answer.holdId;
+  };
+
   const fail = (code: string, amount: string | null = null): BookResult => {
     store.emit('failed', code);
     return { ok: false, code, message: bookErrorText(code, messages, amount) };
@@ -526,6 +617,7 @@ export function startBooking(options: BookingOptions): () => void {
     const dietary = [text(read(config.dietary)), who.dietary].filter(Boolean).join('\n');
     /* Read before the scope forgets the booking (`submitted`). */
     const payment = paymentOf(read(config.plan), read(config.method));
+    const acceptPolicies = termsPath ? store.read(termsPath) === true : true;
     booking = true;
     try {
       const selection = await selectionFor(plan);
@@ -536,11 +628,6 @@ export function startBooking(options: BookingOptions): () => void {
         put('unavailable', quote);
         return fail(BOOKING_ERRORS.unavailable);
       }
-      const holdOnce = () =>
-        postBooking<{ holdId: string }>(target, 'holds', {
-          stays: selection.stays,
-          seats: selection.seats,
-        }).then((held) => held.holdId);
       const checkout = (holdId: string) =>
         postBooking<CheckoutAnswer>(target, 'checkout', {
           holdId,
@@ -552,22 +639,25 @@ export function startBooking(options: BookingOptions): () => void {
           ...(note ? { guestNote: note.slice(0, 2_000) } : {}),
           ...(dietary ? { dietary: dietary.slice(0, 500) } : {}),
           locale,
-          acceptPolicies: true,
+          acceptPolicies,
           payment,
           returnUrl: new URL(config.confirmationHref, options.pageUrl).href,
           quotedTotalMinor: quote.totalMinor,
         });
       let answer: CheckoutAnswer;
       try {
-        answer = await checkout(await holdOnce());
+        answer = await checkout(await holdFor(selection));
       } catch (error) {
         /* A hold lost on the way (expired, or not the one asked): take it again, once. */
         const code = errorCode(error);
         if (code !== BOOKING_ERRORS.holdExpired && code !== BOOKING_ERRORS.holdMismatch) {
           throw error;
         }
-        answer = await checkout(await holdOnce());
+        held = null;
+        answer = await checkout(await holdFor(selection));
       }
+      /* Booked: the hold is the reservation's now. */
+      held = null;
       store.submitted();
       if (answer.payment.link) {
         options.navigate(answer.payment.link);

@@ -37,7 +37,7 @@ export type SummaryClientProps = {
   title: string;
   image?: WidgetImage;
   rows: SummaryLine[];
-  /** A derived `lines` value: one row per item, « × 2 personnes ». */
+  /** A derived `lines` value: one row per item, « × 2 personnes » (or the item's own `detail`). */
   lines: SummaryCount | null;
   total: { label: string; path: string } | null;
   after: SummaryLine[];
@@ -143,7 +143,8 @@ export function SummaryClient(props: SummaryClientProps): ReactElement {
               row(
                 item.id,
                 item.title,
-                `× ${count(unit, item.qty)}`,
+                /* A line that says its own unit (a Journeys extra: « × 1 véhicule ») keeps it. */
+                item.detail ?? `× ${count(unit, item.qty)}`,
                 format(item.amount, 'currency')
               )
             )

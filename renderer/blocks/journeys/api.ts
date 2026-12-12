@@ -224,6 +224,8 @@ export class BookingApiError extends Error {
 export const BOOKING_ERRORS = {
   priceChanged: 'APP_ERR_JOURNEYS_PRICE_CHANGED',
   holdExpired: 'APP_ERR_JOURNEYS_HOLD_EXPIRED',
+  /* A hold the site does not have (410, refactor J1): read as `holdExpired`, see `call`. */
+  holdNotFound: 'APP_ERR_JOURNEYS_HOLD_NOT_FOUND',
   holdMismatch: 'APP_ERR_JOURNEYS_HOLD_MISMATCH',
   notOpen: 'APP_ERR_JOURNEYS_NOT_OPEN',
   closed: 'APP_ERR_JOURNEYS_CLOSED',
@@ -266,8 +268,11 @@ async function call<T>(url: string, init: RequestInit): Promise<T> {
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const error = isRecord(body) && isRecord(body.error) ? body.error : {};
+    const code = typeof error.code === 'string' ? error.code : 'HTTP';
     throw new BookingApiError(
-      typeof error.code === 'string' ? error.code : 'HTTP',
+      /* A hold that is gone is gone, expired or never there: one code for every block,
+         which forgets it and holds again. */
+      code === BOOKING_ERRORS.holdNotFound ? BOOKING_ERRORS.holdExpired : code,
       response.status,
       isRecord(error.details) ? error.details : null
     );

@@ -90,6 +90,8 @@ const DIETARY_MAX = 500;
 const HOLD_WARNING_MINUTES = 3;
 /** A stepper's clicks settle before the hold is taken again. */
 const REHOLD_DELAY_MS = 350;
+/** An extra ticked or a nationality picked settles before the server prices it (`book.ts` waits as long). */
+export const QUOTE_DELAY_MS = 350;
 const TICK_MS = 15_000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WALL_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -407,6 +409,11 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const queue = useRef<Promise<void>>(Promise.resolve());
   const [extras, setExtras] = useState<Record<string, number>>({});
   const [quote, setQuote] = useState<Quote | null>(null);
+  /* The price did not come back: said, with a way to ask again (`quoteAsk`). */
+  const [quoteFailed, setQuoteFailed] = useState(false);
+  const [quoteAsk, setQuoteAsk] = useState(0);
+  /* The selection the last quote request priced: its first price is asked at once. */
+  const quotedKey = useRef<string | null>(null);
   const [changed, setChanged] = useState(false);
   const [guest, setGuest] = useState<Guest>({
     firstName: '',
@@ -534,30 +541,45 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   }, [target, offer, stayRange]);
 
   /* The server's price for the selection, the extras picked and the guest's nationality
-     (the tourist tax), with the terms it shows. */
+     (the tourist tax), with the terms it shows. A selection's first price, and a retry,
+     are asked at once; a change of extras or nationality once the clicks settle, so a
+     guest ticking three boxes asks once. A failure says so and offers to ask again. */
   const nationality = guest.nationality;
   useEffect(() => {
     if (!target || !selectionKey || offer?.bookings !== 'open') return;
     const [stays, seats] = JSON.parse(selectionKey) as [Selection['stays'], Selection['seats']];
     let live = true;
-    postBooking<{ quote: Quote; terms?: Term[] }>(target, 'quote', {
-      stays,
-      seats,
-      extras: extraList,
-      locale,
-      ...(nationality ? { nationality } : {}),
-    }).then(
-      (data) => {
-        if (!live) return;
-        setQuote(data.quote);
-        setQuoteTerms(data.terms);
+    const first = quotedKey.current !== selectionKey;
+    quotedKey.current = selectionKey;
+    const timer = window.setTimeout(
+      () => {
+        postBooking<{ quote: Quote; terms?: Term[] }>(target, 'quote', {
+          stays,
+          seats,
+          extras: extraList,
+          locale,
+          ...(nationality ? { nationality } : {}),
+        }).then(
+          (data) => {
+            if (!live) return;
+            setQuote(data.quote);
+            setQuoteTerms(data.terms);
+            setQuoteFailed(false);
+          },
+          () => {
+            if (!live) return;
+            setQuote(null);
+            setQuoteFailed(true);
+          }
+        );
       },
-      () => live && setQuote(null)
+      first ? 0 : QUOTE_DELAY_MS
     );
     return () => {
       live = false;
+      window.clearTimeout(timer);
     };
-  }, [target, selectionKey, extraList, offer?.bookings, nationality, locale]);
+  }, [target, selectionKey, extraList, offer?.bookings, nationality, locale, quoteAsk]);
   const countries = useMemo(() => countryChoices(locale), [locale]);
 
   /* The hold's clock: the last minutes, then « no longer held ». */
@@ -830,6 +852,21 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
             )}
           </div>
         </>
+      ) : quoteFailed ? (
+        <Problem view={view} text={m.quoteError}>
+          <button
+            type="button"
+            className="hl-jr-btn hl-jr-btn--ghost"
+            onClick={() => {
+              /* Asked again at once, as a first price. */
+              quotedKey.current = null;
+              setQuoteFailed(false);
+              setQuoteAsk((n) => n + 1);
+            }}
+          >
+            {m.retry}
+          </button>
+        </Problem>
       ) : (
         <Pending rows={3} />
       )}

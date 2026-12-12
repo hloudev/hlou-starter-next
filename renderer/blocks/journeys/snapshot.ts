@@ -125,6 +125,48 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const hasId = (value: unknown): boolean => isRecord(value) && typeof value.id === 'string';
 
+/**
+ * A record's spec key from its name, as the site spec's export writes them
+ * (`specKeyOf` in `@hlou/vertical-journeys/contracts/spec`, copied: the
+ * renderer imports no Hlou package): accents dropped, lower case, words joined
+ * by `-`; `fallback` when nothing is left (a name in Arabic script only).
+ */
+export function journeysKeyOf(name: string, fallback: string): string {
+  const slug = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50)
+    .replace(/-+$/g, '');
+  return slug || fallback;
+}
+
+/**
+ * The keys of one list, unique in it (`dune`, `dune-2`): an id a compiled spec
+ * wrote (`stay:dune`) names its key itself; a database id gets the key of its
+ * name in the site's source language, as the export would write it.
+ */
+function keysOf(
+  entries: ReadonlyArray<{ id: string; name: JourneysText }>,
+  prefix: string,
+  read: JourneysReadContext
+): Map<string, string> {
+  const used = new Set<string>();
+  const keys = new Map<string, string>();
+  entries.forEach((entry, index) => {
+    const own = /^[a-z]+:(.+)$/.exec(entry.id)?.[1];
+    const name = pickText(entry.name, { ...read, locale: read.source });
+    const base = own ?? journeysKeyOf(name, `${prefix}-${index + 1}`);
+    let key = base;
+    for (let n = 2; used.has(key); n += 1) key = `${base}-${n}`;
+    used.add(key);
+    keys.set(entry.id, key);
+  });
+  return keys;
+}
+
 /** A text in the locale, else the source's, else any; `''` with none. */
 export function pickText(text: JourneysText | undefined, read: JourneysReadContext): string {
   if (!isRecord(text)) return '';
@@ -197,6 +239,7 @@ const SOURCE_FIELDS: Record<JourneysSource, FieldDoc[]> = {
     field('photos', 'media'),
     field('priceFrom', 'money'),
     field('maxOccupancy', 'number'),
+    field('key', 'text'),
   ],
   experiences: [
     field('name', 'text'),
@@ -207,6 +250,7 @@ const SOURCE_FIELDS: Record<JourneysSource, FieldDoc[]> = {
     field('photos', 'media'),
     field('priceFrom', 'money'),
     field('durationMin', 'number'),
+    field('key', 'text'),
   ],
   extras: [
     field('name', 'text'),
@@ -216,6 +260,7 @@ const SOURCE_FIELDS: Record<JourneysSource, FieldDoc[]> = {
     field('icon', 'text'),
     field('pricingUnit', 'text'),
     field('maxQty', 'number'),
+    field('key', 'text'),
   ],
   offer: [
     field('kind', 'text'),
@@ -226,6 +271,7 @@ const SOURCE_FIELDS: Record<JourneysSource, FieldDoc[]> = {
     field('photo', 'media'),
     field('photos', 'media'),
     field('priceFrom', 'money'),
+    field('key', 'text'),
   ],
   property: [
     field('name', 'text'),
@@ -290,6 +336,8 @@ function experienceData(
  * (`hrefTemplate: '/sejour?unit={slug}'`). `property` is a collection of one.
  * `offer` (decision 397) is the stays then the activities, each in its position
  * order, every record with `kind: 'stay' | 'activity'` and the fields both share.
+ * Every stay, activity and extra also carries `key`, its spec key (`keysOf`):
+ * what a link can name instead of an id that changes per import (`?stay=dune`).
  */
 export function resolveJourneysSource(
   data: JourneysSnapshot | null,
@@ -298,12 +346,18 @@ export function resolveJourneysSource(
 ): ResolvedCollection {
   const currency = data?.property.currency ?? '';
   const records: ResolvedRecord[] = [];
+  const stayKeys = keysOf(data?.unitTypes ?? [], 'stay', read);
+  const activityKeys = keysOf(data?.experiences ?? [], 'activity', read);
   if (data && source === 'unitTypes') {
     for (const unit of data.unitTypes) {
       records.push({
         id: unit.id,
         slug: unit.id,
-        data: { ...unitTypeData(unit, currency, read), maxOccupancy: unit.maxOccupancy },
+        data: {
+          ...unitTypeData(unit, currency, read),
+          maxOccupancy: unit.maxOccupancy,
+          key: stayKeys.get(unit.id) ?? '',
+        },
       });
     }
   } else if (data && source === 'experiences') {
@@ -314,6 +368,7 @@ export function resolveJourneysSource(
         data: {
           ...experienceData(experience, currency, read),
           durationMin: experience.durationMin,
+          key: activityKeys.get(experience.id) ?? '',
         },
       });
     }
@@ -322,17 +377,26 @@ export function resolveJourneysSource(
       records.push({
         id: unit.id,
         slug: unit.id,
-        data: { kind: 'stay', ...unitTypeData(unit, currency, read) },
+        data: {
+          kind: 'stay',
+          ...unitTypeData(unit, currency, read),
+          key: stayKeys.get(unit.id) ?? '',
+        },
       });
     }
     for (const experience of data.experiences) {
       records.push({
         id: experience.id,
         slug: experience.id,
-        data: { kind: 'activity', ...experienceData(experience, currency, read) },
+        data: {
+          kind: 'activity',
+          ...experienceData(experience, currency, read),
+          key: activityKeys.get(experience.id) ?? '',
+        },
       });
     }
   } else if (data && source === 'extras') {
+    const extraKeys = keysOf(data.extras, 'extra', read);
     for (const extra of data.extras) {
       records.push({
         id: extra.id,
@@ -345,6 +409,7 @@ export function resolveJourneysSource(
           icon: extra.icon ?? '',
           pricingUnit: extra.pricingUnit,
           maxQty: extra.maxQty,
+          key: extraKeys.get(extra.id) ?? '',
         },
       });
     }

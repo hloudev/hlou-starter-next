@@ -174,6 +174,12 @@ export const scopeBookSchema = z.object({
   method: bookPathSchema.optional(),
   dietary: bookPathSchema.optional(),
   note: bookPathSchema.optional(),
+  /**
+   * A `boolean` the guest ticks to accept the terms: sent as the checkout's
+   * `acceptPolicies`. Absent: the scope's boolean field `terms` when it has
+   * one, else the booking goes as accepted (a wizard that shows no terms).
+   */
+  terms: bookPathSchema.optional(),
   /** Each child's age, the scope counting children only. Default 8. */
   childAge: z.number().int().min(0).max(17).optional(),
   /** The confirmation page (a site path). */
@@ -195,6 +201,7 @@ export const SCOPE_BOOK_PATHS = [
   'method',
   'dietary',
   'note',
+  'terms',
 ] as const satisfies ReadonlyArray<keyof ScopeBook>;
 
 /** The `scope` block's own props, less its `content` slot (added by the block). */
@@ -225,6 +232,8 @@ export type LineItem = {
   /** Minor units; `null` when the record has no price. */
   unit: number | null;
   amount: number | null;
+  /** The count in the line's own words (« × 1 véhicule »): drawn in place of the summary's unit word. */
+  detail?: string;
 };
 export type LinesValue = { items: LineItem[]; total: number };
 
@@ -237,6 +246,8 @@ export type CatalogEntry = {
   kind?: 'stay' | 'activity';
   /** A Journeys price's basis: per unit (« par tente ») or per person. */
   basis?: 'unit' | 'person';
+  /** A Journeys record's spec key (`dune`): a `fromQuery` choice takes it for the id. */
+  key?: string;
 };
 
 /**
@@ -347,15 +358,16 @@ const KIND_OF_SOURCE: Record<string, CatalogEntry['kind']> = {
 };
 
 /**
- * A Journeys record's kind and price basis, when it has them: `kind` from the
- * record (`{ $journeys: 'offer' }`) or its source, `basis` from the price
- * field's value or `priceFrom` (decision 397's fields).
+ * A Journeys record's kind, price basis and spec key, when it has them: `kind`
+ * from the record (`{ $journeys: 'offer' }`) or its source, `basis` from the
+ * price field's value or `priceFrom` (decision 397's fields), `key` from the
+ * record (`resolveJourneysSource` writes it).
  */
 function journeysTraits(
   record: ResolvedRecord,
   source: unknown,
   priceField: string | undefined
-): Pick<CatalogEntry, 'kind' | 'basis'> {
+): Pick<CatalogEntry, 'kind' | 'basis' | 'key'> {
   const { kind: rawKind } = record.data;
   const kind =
     rawKind === 'stay' || rawKind === 'activity'
@@ -367,9 +379,12 @@ function journeysTraits(
   const basis = [priced, record.data.priceFrom]
     .map((value) => (isRecord(value) ? value.basis : undefined))
     .find((value) => value === 'unit' || value === 'person');
+  const journeys = isResolvedCollection(source) && source.collectionKey.startsWith('journeys.');
+  const key = journeys && typeof record.data.key === 'string' ? record.data.key : '';
   return {
     ...(kind ? { kind } : {}),
     ...(basis === 'unit' || basis === 'person' ? { basis } : {}),
+    ...(key ? { key } : {}),
   };
 }
 
