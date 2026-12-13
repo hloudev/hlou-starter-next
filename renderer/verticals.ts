@@ -13,7 +13,7 @@
  * browser island may read it (`contracts/guards.ts` does) without taking zod, React or
  * a block with it. The code a vertical brings is listed beside it:
  *
- *   - `verticals.server.ts`  its blocks, its spec compile, its binding resolver, its
+ *   - `verticals-server.ts`  its blocks, its spec compile, its binding resolver, its
  *                            book island's shell (what renders on the server);
  *   - `render/island.tsx`    its island's client component (the only file a client
  *                            component may be imported into, `client-boundary.test.ts`),

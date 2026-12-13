@@ -51,7 +51,7 @@ import { themeToggleBlock } from './themeToggle';
 import { videoBlock } from './video';
 
 import { VERTICAL_BLOCK_KEYS } from '../verticals';
-import { VERTICAL_BLOCKS } from '../verticals.server';
+import { VERTICAL_BLOCKS } from '../verticals-server';
 
 /* -------------------------------------------------------------------------- */
 /*                                  REGISTRY                                  */

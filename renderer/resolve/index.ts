@@ -37,7 +37,7 @@ import {
 import { INSTANCE_NODE_TYPE } from '../doc/schema';
 import { childrenOf, slotsOf } from '../doc/tree';
 import { verticalBindingOf } from '../verticals';
-import { RENDERER_VERTICAL_SERVER } from '../verticals.server';
+import { RENDERER_VERTICAL_SERVER } from '../verticals-server';
 
 export { ariaCurrent, currentLink, prefixHref } from './href';
 
@@ -306,7 +306,7 @@ function resolveCollection(
  * A vertical's source (`{ $vertical: { key, source } }`, or its alias such as
  * `{ $journeys: source }`): the vertical's part of the snapshot
  * (`snapshot.verticals[key]`) as a static collection in this locale, read by the
- * vertical's own resolver (`verticals.server.ts`). A site without it resolves to an
+ * vertical's own resolver (`verticals-server.ts`). A site without it resolves to an
  * empty one.
  */
 function resolveVertical({ key, source }: VerticalBinding, ctx: Context): ResolvedCollection {

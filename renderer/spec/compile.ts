@@ -35,7 +35,7 @@ import { componentsFromSiteComposition, fromPuckData, withChromeInstances } from
 import { subtreeIds } from '../doc/tree';
 import { resolveAttribution } from '../site/attribution';
 import { RENDERER_VERTICAL_KEYS } from '../verticals';
-import { RENDERER_VERTICAL_SERVER } from '../verticals.server';
+import { RENDERER_VERTICAL_SERVER } from '../verticals-server';
 
 /*
  * The spec's first compiler (one spec, two compilers):
@@ -426,7 +426,7 @@ class MediaTable {
 
 /**
  * Each vertical file the starter can paint (decision 395), compiled by the vertical's
- * own contributor (`verticals.server.ts`): Journeys' offer under `verticals.journeys`,
+ * own contributor (`verticals-server.ts`): Journeys' offer under `verticals.journeys`,
  * as Hlou's own snapshot carries it. `undefined` when the spec has none.
  */
 function compileVerticals(

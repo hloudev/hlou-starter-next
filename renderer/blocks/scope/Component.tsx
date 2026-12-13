@@ -9,7 +9,7 @@ import type { ScopeProps } from './schema';
 
 import { Island } from '../../render/island';
 import { scopeBookSchema } from '../../state/schema';
-import { RENDERER_VERTICAL_SERVER } from '../../verticals.server';
+import { RENDERER_VERTICAL_SERVER } from '../../verticals-server';
 import { blockParts, SlotArea } from '../shared';
 
 /* -------------------------------------------------------------------------- */
