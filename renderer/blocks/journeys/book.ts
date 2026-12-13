@@ -9,6 +9,7 @@ import type { ApiTarget, CheckoutAnswer, Departure, Quote, QuoteLine, Selection 
 import type { BookIslandConfig } from './island-props';
 import type { JourneysMessages } from './messages';
 import { BOOKING_ERRORS, BOOKING_PARAM, BookingApiError, getBooking, postBooking } from './api';
+import { createHolds, errorCode } from './checkout/hold';
 import { fill, isStayDay, money, plural, shiftDay } from './format';
 
 import { registerBooker } from '../../state/book-bridge';
@@ -464,10 +465,6 @@ export function withQuery(base: string, params: Record<string, string | undefine
   return `${path}${path.includes('?') ? '&' : '?'}${search}${base.slice(cut)}`;
 }
 
-function errorCode(error: unknown): string {
-  return error instanceof BookingApiError ? error.code : 'NETWORK';
-}
-
 /* -------------------------------------------------------------------------- */
 /*                                 CONTROLLER                                 */
 /* -------------------------------------------------------------------------- */
@@ -497,9 +494,9 @@ export function startBooking(options: BookingOptions): () => void {
   let seq = 0;
   /* The last quote and the selection it priced. */
   let priced: { key: string; quote: Quote } | null = null;
-  /* The live hold and what it holds: kept after a failed checkout, given back
-     when the selection changes (`replaces`), forgotten once it books or is lost. */
-  let held: { id: string; key: string } | null = null;
+  /* The live hold: kept after a failed checkout, given back when the selection
+     changes (`replaces`), forgotten once it books or is lost (`checkout/hold`). */
+  const holds = createHolds(target);
   /* Where the guest's consent is read: the path named, else the scope's own `terms` box. */
   const termsPath =
     config.terms ??
@@ -576,32 +573,6 @@ export function startBooking(options: BookingOptions): () => void {
     timer = setTimeout(() => void refresh(plan, key, mine), debounceMs);
   };
 
-  /**
-   * The hold a checkout of `selection` names: the live one while it holds the
-   * same nights and seats, else a new one that takes the live one over. A live
-   * hold the server no longer knows is forgotten, and the selection held afresh.
-   */
-  const holdFor = async (selection: Selection): Promise<string> => {
-    const key = JSON.stringify([selection.stays, selection.seats]);
-    if (held?.key === key) return held.id;
-    const take = (replaces?: string) =>
-      postBooking<{ holdId: string }>(target, 'holds', {
-        stays: selection.stays,
-        seats: selection.seats,
-        ...(replaces ? { replaces } : {}),
-      });
-    let answer: { holdId: string };
-    try {
-      answer = await take(held?.id);
-    } catch (error) {
-      if (!held || errorCode(error) !== BOOKING_ERRORS.holdExpired) throw error;
-      held = null;
-      answer = await take();
-    }
-    held = { id: answer.holdId, key };
-    return answer.holdId;
-  };
-
   const fail = (code: string, amount: string | null = null): BookResult => {
     store.emit('failed', code);
     return { ok: false, code, message: bookErrorText(code, messages, amount) };
@@ -628,12 +599,11 @@ export function startBooking(options: BookingOptions): () => void {
         put('unavailable', quote);
         return fail(BOOKING_ERRORS.unavailable);
       }
-      const checkout = (holdId: string) =>
-        postBooking<CheckoutAnswer>(target, 'checkout', {
-          holdId,
-          stays: selection.stays,
-          seats: selection.seats,
-          extras: selection.extras,
+      /* The hold on these nights and seats (a hold handed over that ran out is taken
+         afresh), then the checkout that names it. */
+      const checkout = async (): Promise<CheckoutAnswer> => {
+        await holds.take(selection, true);
+        return holds.checkout(selection, {
           guest: who.guest,
           ...(who.guest.nationality ? { nationality: who.guest.nationality } : {}),
           ...(note ? { guestNote: note.slice(0, 2_000) } : {}),
@@ -644,20 +614,19 @@ export function startBooking(options: BookingOptions): () => void {
           returnUrl: new URL(config.confirmationHref, options.pageUrl).href,
           quotedTotalMinor: quote.totalMinor,
         });
+      };
       let answer: CheckoutAnswer;
       try {
-        answer = await checkout(await holdFor(selection));
+        answer = await checkout();
       } catch (error) {
         /* A hold lost on the way (expired, or not the one asked): take it again, once. */
         const code = errorCode(error);
         if (code !== BOOKING_ERRORS.holdExpired && code !== BOOKING_ERRORS.holdMismatch) {
           throw error;
         }
-        held = null;
-        answer = await checkout(await holdFor(selection));
+        holds.forget();
+        answer = await checkout();
       }
-      /* Booked: the hold is the reservation's now. */
-      held = null;
       store.submitted();
       if (answer.payment.link) {
         options.navigate(answer.payment.link);

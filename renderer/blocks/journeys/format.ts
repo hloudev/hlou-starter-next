@@ -28,30 +28,40 @@ export function plural(n: number, forms: PluralForms, locale: string): string {
   return pluralText(n, forms, locale);
 }
 
-/** The currency's minor digits from `Intl` (TND 3, EUR 2, JPY 0). */
+/* ISO 4217 currencies whose minor unit is not the hundredth: the app's own list
+   (`EXPONENT_EXCEPTIONS`). Never `Intl`'s digits: it counts cash (0 for HUF, IDR, COP…)
+   where the booking API counts hundredths, which would write a price a hundred times over. */
+const THREE_DIGITS = 'BHD IQD JOD KWD LYD OMR TND';
+const NO_DIGITS = 'BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF';
+
+/** The currency's minor digits, as the app counts them (TND 3, EUR 2, JPY 0). */
 export function currencyExponent(currency: string): number {
-  try {
-    return (
-      new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2
-    );
-  } catch {
-    return 2;
-  }
+  const code = currency.toUpperCase();
+  return THREE_DIGITS.includes(code) ? 3 : NO_DIGITS.includes(code) ? 0 : 2;
 }
+
+/** The tag an amount is formatted with, by language: the app's own (`moneyLocale`). */
+const MONEY_LOCALES: Readonly<Record<string, string>> = {
+  fr: 'fr-FR',
+  en: 'en-GB',
+  ar: 'ar-TN-u-nu-latn',
+};
 
 /**
  * An amount in minor units as the JD design writes it: the code after the
  * figure (« 240 TND »), a whole amount without its zeros, a fractional one
  * with all its digits (« 418,500 TND »); Arabic says « د.ت » for the dinar
- * and keeps Latin digits.
+ * and keeps Latin digits. A copy of `formatMoney` (`@hlou/contracts/payments`,
+ * which a site cannot import): `journeys-money-parity.test.ts` holds the two
+ * together, so the site, the mails and the owner's screen write one amount.
  */
 export function money(minor: number, currency: string, locale: string): string {
   const code = currency.toUpperCase();
   const digits = currencyExponent(code);
   const scale = 10 ** digits;
   const fractional = minor % scale !== 0;
-  const figure = new Intl.NumberFormat(intlLocale(locale), {
+  const tag = MONEY_LOCALES[locale.slice(0, 2).toLowerCase()] ?? intlLocale(locale);
+  const figure = new Intl.NumberFormat(tag, {
     minimumFractionDigits: fractional ? digits : 0,
     maximumFractionDigits: digits,
   }).format(minor / scale);

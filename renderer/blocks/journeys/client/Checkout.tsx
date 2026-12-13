@@ -5,22 +5,13 @@
 /* -------------------------------------------------------------------------- */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { ReactElement, ReactNode } from 'react';
-import type {
-  CheckoutAnswer,
-  Departure,
-  Offer,
-  OfferExperience,
-  OfferExtra,
-  Quote,
-  Selection,
-  Term,
-} from '../api';
+import type { ReactElement } from 'react';
+import type { Departure, Quote, Term } from '../api';
+import type { Added, Guest, Offered, PayChoice } from '../checkout/logic';
 import type { View } from './shared';
 import { ConfirmationView } from './Confirmation';
-import { childAgesFor, childUnder, quoteLines } from './Details';
+import { childAgesFor, quoteLines } from './Details';
 import {
-  agesOf,
   guestsText,
   hrefWith,
   Icon,
@@ -28,59 +19,46 @@ import {
   Pending,
   Photo,
   Problem,
-  searchOf,
   searchParams,
   StateCard,
-  Stepper,
-  StepRow,
   useOffer,
   useQuery,
 } from './shared';
 
-import { COUNTRY_CODES, countryFlag, countryName } from '../../../contracts/country-format';
-import { BOOKING_ERRORS, BOOKING_PARAM, BookingApiError, getBooking, postBooking } from '../api';
-import { clock, dayRange, dayWeek, departureTime, fill, plural, shiftDay } from '../format';
+import { BOOKING_ERRORS, BOOKING_PARAM, BookingApiError, getBooking } from '../api';
+import { ExperienceStep } from '../checkout/ExperienceStep';
+import { ExtrasStep } from '../checkout/ExtrasStep';
+import { GuestForm } from '../checkout/GuestForm';
+import { errorCode } from '../checkout/hold';
+import {
+  chargedNow,
+  countryChoices,
+  DIETARY_MAX,
+  extraChoices,
+  selectionOf,
+  termsOf,
+  withExperience,
+} from '../checkout/logic';
+import { PayStep } from '../checkout/PayStep';
+import { Section } from '../checkout/Section';
+import { Summary } from '../checkout/Summary';
+import { goneOf, useHold } from '../checkout/use-hold';
+import { useQuote } from '../checkout/use-quote';
+import { clock, dayRange, dayWeek, fill, plural, shiftDay } from '../format';
 
-/* -------------------------------------------------------------------------- */
-/*                                    TYPES                                   */
-/* -------------------------------------------------------------------------- */
-
-export type PayChoice = 'deposit' | 'full' | 'at_property' | 'bank_transfer';
-
-type Phase =
-  | { kind: 'loading' }
-  | { kind: 'ready'; holdId: string; expiresAt: string }
-  | { kind: 'gone'; alternatives: Array<{ checkIn: string; checkOut: string }> }
-  | { kind: 'expired' }
-  | { kind: 'failed' }
-  | { kind: 'handoff'; link: string; amountMinor: number };
-
-/** An experience added to the stay: its departure and who goes. */
-type Added = {
-  experienceId: string;
-  departureId: string;
-  adults: number;
-  children: number;
-};
-
-/** A departure the stay's checkout offers, with its experience. */
-type Offered = Departure & { experience: OfferExperience };
-
-type Guest = {
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  arrivalTime: string;
-  message: string;
-  /** ISO-2, or empty. */
-  nationality: string;
-  /** The guests' dietary needs: asked with a board extra (decision 397). */
-  dietary: string;
-};
-
-/** The most a dietary line holds (the API's own limit). */
-const DIETARY_MAX = 500;
+/* The booking page. Its parts live in `../checkout`: the rules (`logic`), the hold
+   (`hold`, `use-hold`), the price (`use-quote`) and one file per section. The names
+   below are kept here for what already imports them. */
+export type { PayChoice } from '../checkout/logic';
+export {
+  conditionsOf,
+  extraChoices,
+  initialExtraQty,
+  settledBy,
+  termsOf,
+  withExperience,
+} from '../checkout/logic';
+export { QUOTE_DELAY_MS } from '../checkout/use-quote';
 
 /* -------------------------------------------------------------------------- */
 /*                                  CONSTANTS                                 */
@@ -90,290 +68,13 @@ const DIETARY_MAX = 500;
 const HOLD_WARNING_MINUTES = 3;
 /** A stepper's clicks settle before the hold is taken again. */
 const REHOLD_DELAY_MS = 350;
-/** An extra ticked or a nationality picked settles before the server prices it (`book.ts` waits as long). */
-export const QUOTE_DELAY_MS = 350;
 const TICK_MS = 15_000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WALL_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /* -------------------------------------------------------------------------- */
-/*                                   HELPERS                                  */
+/*                                  COMPONENT                                 */
 /* -------------------------------------------------------------------------- */
-
-/**
- * The selection the query names: a stay (`unit`, dates, guests) or seats (`departure`,
- * `adults`, `kids`: children counted, each as the property's child cut-off).
- */
-function selectionOf(query: URLSearchParams | null, offer: Offer | null): Selection | null {
-  if (!query) return null;
-  const unit = query.get('unit');
-  const search = searchOf(query);
-  if (unit && search) {
-    return {
-      stays: [
-        {
-          unitTypeId: unit,
-          checkIn: search.from,
-          checkOut: search.to,
-          adults: search.adults,
-          childAges: search.childAges,
-        },
-      ],
-      seats: [],
-      extras: [],
-    };
-  }
-  const departure = query.get('departure');
-  if (departure) {
-    return {
-      stays: [],
-      seats: [
-        {
-          departureId: departure,
-          adults: Math.min(100, Math.max(1, Number(query.get('adults')) || 1)),
-          childAges:
-            query.get('kids') && offer
-              ? childAgesFor(Number(query.get('kids')) || 0, offer)
-              : agesOf(query.get('children')),
-        },
-      ],
-      extras: [],
-    };
-  }
-  return null;
-}
-
-/**
- * A per-person extra's first number when ticked: the party, never above
- * its cap; anything else starts at one.
- */
-export function initialExtraQty(
-  extra: Pick<OfferExtra, 'pricingUnit' | 'maxQty'>,
-  party: number
-): number {
-  const perPerson = extra.pricingUnit === 'person' || extra.pricingUnit === 'person_night';
-  if (!perPerson || extra.maxQty === null) return 1;
-  return Math.max(1, Math.min(extra.maxQty, party));
-}
-
-/** The stay's selection with the experience added to it. */
-export function withExperience(
-  selection: Selection,
-  added: Added | null,
-  childAges: (count: number) => number[]
-): Selection {
-  if (!added || selection.stays.length === 0) return selection;
-  return {
-    ...selection,
-    seats: [
-      ...selection.seats,
-      {
-        departureId: added.departureId,
-        adults: added.adults,
-        childAges: childAges(added.children),
-      },
-    ],
-  };
-}
-
-/**
- * The extras ticked, as the API takes them. A per-person extra with no cap (half board,
- * `maxQty` unset) is for the whole party: it goes without `qty`, so the server counts the
- * stay's guests. Sending the box's `1` priced half board for one person. A capped
- * one keeps the number chosen (the server refuses a party above its cap).
- */
-export function extraChoices(
-  ticked: Record<string, number>,
-  offerExtras: readonly Pick<OfferExtra, 'id' | 'pricingUnit' | 'maxQty'>[]
-): Array<{ extraId: string; qty?: number }> {
-  return Object.entries(ticked).map(([extraId, qty]) => {
-    const extra = offerExtras.find((entry) => entry.id === extraId);
-    const perPerson = extra?.pricingUnit === 'person' || extra?.pricingUnit === 'person_night';
-    return perPerson && extra?.maxQty === null ? { extraId } : { extraId, qty };
-  });
-}
-
-/** What each way to pay takes now. */
-function chargedNow(choice: PayChoice, quote: Pick<Quote, 'totalMinor' | 'deposit'>): number {
-  if (choice === 'full') return quote.totalMinor;
-  if (choice === 'at_property') return 0;
-  return Math.min(quote.deposit.amountMinor, quote.totalMinor);
-}
-
-/** What a way to pay settles, shown on its card: paying at the property settles the whole
- *  stay there, never « 0 » (what it takes now is in the summary). */
-export function settledBy(choice: PayChoice, quote: Pick<Quote, 'totalMinor' | 'deposit'>): number {
-  return choice === 'at_property' ? quote.totalMinor : chargedNow(choice, quote);
-}
-
-/** The conditions the guest agrees to. When paying at the property is the only way, no
- *  deposit is taken, so the deposit rule is not one of them. */
-export function conditionsOf<P extends { kind: string }>(
-  policies: readonly P[],
-  choices: readonly PayChoice[]
-): P[] {
-  const noDeposit = choices.length > 0 && choices.every((option) => option === 'at_property');
-  return policies.filter((policy) => !(noDeposit && policy.kind === 'deposit'));
-}
-
-/**
- * The terms the checkout shows: the server's for the selection; an API
- * from before it, which names none, gets the offer's policies as before.
- */
-export function termsOf(
-  answer: { terms?: Term[] } | null,
-  policies: ReadonlyArray<{ kind: Term['kind']; text: string }>,
-  choices: readonly PayChoice[]
-): Term[] {
-  if (answer?.terms) return answer.terms;
-  return conditionsOf(policies, choices).map((policy) => ({ ...policy, items: null }));
-}
-
-/** Every country, named in the page's language and sorted, its flag first. */
-function countryChoices(locale: string): Array<{ code: string; label: string }> {
-  const collator = new Intl.Collator(locale);
-  return COUNTRY_CODES.map((code) => ({ code, name: countryName(code, locale) }))
-    .sort((a, b) => collator.compare(a.name, b.name))
-    .map(({ code, name }) => ({ code, label: `${countryFlag(code)} ${name}` }));
-}
-
-/** Dates gone, with the free ones nearby the API names. */
-function goneOf(details: Record<string, unknown> | null): Phase {
-  const alternatives = details?.alternatives;
-  return {
-    kind: 'gone',
-    alternatives: Array.isArray(alternatives)
-      ? (alternatives as Array<{ checkIn: string; checkOut: string }>)
-      : [],
-  };
-}
-
-function errorCode(error: unknown): string {
-  return error instanceof BookingApiError ? error.code : 'NETWORK';
-}
-
-/* -------------------------------------------------------------------------- */
-/*                                 COMPONENTS                                 */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Who goes on the experience added to the stay: adults and
- * children under the property's cut-off, the stay's party to start with, within the
- * seats the departure has left.
- */
-function ExperienceParty({
-  view,
-  added,
-  under,
-  room,
-  onChange,
-  onRemove,
-}: {
-  view: View;
-  added: Added;
-  under: number;
-  room: number;
-  onChange: (next: Added) => void;
-  onRemove: () => void;
-}): ReactElement {
-  const { messages: m } = view;
-  return (
-    <div className="hl-jr-grid2">
-      <StepRow
-        view={view}
-        label={m.adultsLabel}
-        value={added.adults}
-        min={1}
-        max={Math.max(1, room - added.children)}
-        onChange={(adults) => onChange({ ...added, adults })}
-      />
-      <StepRow
-        view={view}
-        label={fill(m.childrenUnder, { under })}
-        value={added.children}
-        min={0}
-        max={Math.max(0, room - added.adults)}
-        onChange={(children) => onChange({ ...added, children })}
-      />
-      <button type="button" className="hl-jr-link" onClick={onRemove}>
-        {m.experienceRemove}
-      </button>
-    </div>
-  );
-}
-
-/** A numbered section of the one-page checkout (« 01 Le séjour »). */
-function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
-  return (
-    <section className="hl-jr-sec">
-      <h2 className="hl-jr-sec__title">
-        <i>{String(n).padStart(2, '0')}</i>
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-/** A text field drawn like the form's other inputs: the label above, the error under. */
-function Field({
-  id,
-  label,
-  value,
-  onChange,
-  error,
-  type = 'text',
-  autoComplete,
-  wide,
-  multiline,
-  hint,
-  maxLength,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string | null;
-  type?: string;
-  autoComplete?: string;
-  wide?: boolean;
-  multiline?: boolean;
-  /** A line under the field, read with it. */
-  hint?: string;
-  maxLength?: number;
-}): ReactElement {
-  const described = [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean);
-  const props = {
-    id,
-    value,
-    maxLength,
-    'aria-invalid': error ? true : undefined,
-    'aria-describedby': described.length ? described.join(' ') : undefined,
-    onChange: (event: { target: { value: string } }) => onChange(event.target.value),
-  };
-  return (
-    <div className={wide ? 'hl-jr-input hl-jr-input--wide' : 'hl-jr-input'}>
-      <label className="hl-jr-label" htmlFor={id}>
-        {label}
-      </label>
-      {multiline ? (
-        <textarea rows={2} {...props} />
-      ) : (
-        <input type={type} autoComplete={autoComplete} {...props} />
-      )}
-      {hint ? (
-        <p id={`${id}-hint`} className="hl-jr-soft">
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={`${id}-error`} className="hl-jr-error">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 /**
  * `bookingCheckout` (JD 9E–9I, 13L): one page, five numbered sections — the
@@ -401,19 +102,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   );
   const selectionKey = selection ? JSON.stringify([selection.stays, selection.seats]) : '';
   const [offered, setOffered] = useState<Offered[] | null>(null);
-  const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
-  /* The live hold, given back when the selection changes (`replaces`). */
-  const holdRef = useRef<string | null>(null);
-  /* What the live hold holds (`selectionKey`'s shape): the checkout waits until it matches. */
-  const heldKey = useRef('');
-  const queue = useRef<Promise<void>>(Promise.resolve());
   const [extras, setExtras] = useState<Record<string, number>>({});
-  const [quote, setQuote] = useState<Quote | null>(null);
-  /* The price did not come back: said, with a way to ask again (`quoteAsk`). */
-  const [quoteFailed, setQuoteFailed] = useState(false);
-  const [quoteAsk, setQuoteAsk] = useState(0);
-  /* The selection the last quote request priced: its first price is asked at once. */
-  const quotedKey = useRef<string | null>(null);
   const [changed, setChanged] = useState(false);
   const [guest, setGuest] = useState<Guest>({
     firstName: '',
@@ -425,8 +114,6 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     nationality: '',
     dietary: '',
   });
-  /* The server's answer on the terms; `undefined` from an older API. */
-  const [quoteTerms, setQuoteTerms] = useState<Term[] | undefined>(undefined);
   const [agree, setAgree] = useState(false);
   const [choice, setChoice] = useState<PayChoice | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -453,60 +140,21 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     (extra) => extra.kind === 'board' && (extras[extra.id] ?? 0) > 0
   );
 
-  /*
-   * Hold the nights (or seats) as the page opens, again on demand, and again when an
-   * experience joins the stay: the live hold is given back in the same call
-   * (`replaces`), so the nights are never free in between and the time stays the same.
-   * Calls run one after another, each with the hold the last one left.
-   */
-  const hold = useCallback(
-    (next: Selection) => {
-      if (!target) return;
-      const key = JSON.stringify([next.stays, next.seats]);
-      queue.current = queue.current.then(async () => {
-        const replaces = holdRef.current;
-        /* Already held as asked (the checkout flushed it before the timer fired). */
-        if (replaces && heldKey.current === key) return;
-        if (!replaces) setPhase({ kind: 'loading' });
-        try {
-          const held = await postBooking<{ holdId: string; expiresAt: string }>(target, 'holds', {
-            stays: next.stays,
-            seats: next.seats,
-            ...(replaces ? { replaces } : {}),
-          });
-          holdRef.current = held.holdId;
-          heldKey.current = key;
-          setPhase({ kind: 'ready', holdId: held.holdId, expiresAt: held.expiresAt });
-        } catch (error) {
-          const code = errorCode(error);
-          const details = error instanceof BookingApiError ? error.details : null;
-          if (replaces && code === BOOKING_ERRORS.unavailable && details?.departureId) {
-            /* The experience's seats went; the stay's hold still stands. */
-            setAdded(null);
-            setSeatGone(addedName.current);
-            return;
-          }
-          holdRef.current = null;
-          heldKey.current = '';
-          if (code === BOOKING_ERRORS.holdExpired) {
-            setPhase({ kind: 'expired' });
-          } else if (code === BOOKING_ERRORS.unavailable) {
-            setPhase(goneOf(details));
-          } else {
-            setPhase({ kind: 'failed' });
-          }
-        }
-      });
-    },
-    [target]
-  );
+  /* Hold the nights (or seats) as the page opens, again on demand, and again when an
+     experience joins the stay (`use-hold`). */
+  const onSeatGone = useCallback(() => {
+    setAdded(null);
+    setSeatGone(addedName.current);
+  }, []);
+  const { holds, phase, setPhase, hold, queue } = useHold(target, onSeatGone);
 
   useEffect(() => {
     if (offer?.bookings !== 'open' || !selectionKey) return;
     const next = selection;
     if (!next) return;
-    /* The first hold at once; a change once the steppers settle. */
-    const timer = window.setTimeout(() => hold(next), holdRef.current ? REHOLD_DELAY_MS : 0);
+    /* The page's first hold at once (one kept from before a reload too); a change to
+       the hold it shows once the steppers settle. */
+    const timer = window.setTimeout(() => hold(next), phase.kind === 'ready' ? REHOLD_DELAY_MS : 0);
     return () => window.clearTimeout(timer);
   }, [offer?.bookings, selectionKey, hold]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -540,46 +188,14 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     };
   }, [target, offer, stayRange]);
 
-  /* The server's price for the selection, the extras picked and the guest's nationality
-     (the tourist tax), with the terms it shows. A selection's first price, and a retry,
-     are asked at once; a change of extras or nationality once the clicks settle, so a
-     guest ticking three boxes asks once. A failure says so and offers to ask again. */
-  const nationality = guest.nationality;
-  useEffect(() => {
-    if (!target || !selectionKey || offer?.bookings !== 'open') return;
-    const [stays, seats] = JSON.parse(selectionKey) as [Selection['stays'], Selection['seats']];
-    let live = true;
-    const first = quotedKey.current !== selectionKey;
-    quotedKey.current = selectionKey;
-    const timer = window.setTimeout(
-      () => {
-        postBooking<{ quote: Quote; terms?: Term[] }>(target, 'quote', {
-          stays,
-          seats,
-          extras: extraList,
-          locale,
-          ...(nationality ? { nationality } : {}),
-        }).then(
-          (data) => {
-            if (!live) return;
-            setQuote(data.quote);
-            setQuoteTerms(data.terms);
-            setQuoteFailed(false);
-          },
-          () => {
-            if (!live) return;
-            setQuote(null);
-            setQuoteFailed(true);
-          }
-        );
-      },
-      first ? 0 : QUOTE_DELAY_MS
-    );
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-  }, [target, selectionKey, extraList, offer?.bookings, nationality, locale, quoteAsk]);
+  const { quote, setQuote, quoteFailed, quoteTerms, setQuoteTerms, retry } = useQuote(
+    target,
+    offer?.bookings === 'open',
+    selectionKey,
+    extraList,
+    guest.nationality,
+    locale
+  );
   const countries = useMemo(() => countryChoices(locale), [locale]);
 
   /* The hold's clock: the last minutes, then « no longer held ». */
@@ -589,12 +205,12 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     const timer = window.setInterval(() => {
       const tick = Date.now();
       if (tick >= Date.parse(expiresAt)) {
-        holdRef.current = null;
+        holds?.forget();
         setPhase({ kind: 'expired' });
       } else setClockNow(tick);
     }, TICK_MS);
     return () => window.clearInterval(timer);
-  }, [expiresAt]);
+  }, [expiresAt, holds, setPhase]);
 
   /* A confirmation page that is also this page (`?booking=`). */
   if (query?.get(BOOKING_PARAM)) return <ConfirmationView view={view} />;
@@ -699,11 +315,6 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
           : fill(m.held, { time: clock(expiresAt, locale) })}
       </p>
     ) : null;
-  const depositPercent =
-    quote && quote.totalMinor > 0
-      ? Math.round((quote.deposit.amountMinor / quote.totalMinor) * 100)
-      : 0;
-
   const submit = async () => {
     if (phase.kind !== 'ready' || !quote || busy) return;
     const found: Record<string, string> = {};
@@ -726,46 +337,44 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     const confirmation = new URL(hrefWith(view.hrefs.confirmation, {}), window.location.href);
     /* A change the steppers have not re-held yet (an experience just added): hold it now,
        and wait for every hold in flight, so the checkout names the hold it sends. */
-    if (selection && heldKey.current !== selectionKey) hold(selection);
+    if (holds?.held()?.key !== selectionKey) hold(selection);
     await queue.current;
-    const holdId = holdRef.current;
-    if (!holdId || heldKey.current !== selectionKey) {
+    if (!holds || holds.held()?.key !== selectionKey) {
       setBusy(false);
       return;
     }
     try {
-      const answer = await postBooking<CheckoutAnswer>(target, 'checkout', {
-        holdId,
-        stays: selection.stays,
-        seats: selection.seats,
-        extras: extraList,
-        guest: {
-          firstName: guest.firstName.trim(),
-          lastName: guest.lastName.trim(),
-          email: guest.email.trim(),
-          ...(guest.phone.trim()
-            ? { phone: guest.phone.trim(), whatsapp: guest.phone.trim() }
-            : {}),
-          ...(guest.nationality ? { nationality: guest.nationality } : {}),
-        },
-        ...(note ? { guestNote: note } : {}),
-        ...(dietary ? { dietary } : {}),
-        ...(stay && arrivalTime ? { arrivalTime } : {}),
-        locale,
-        ...(terms.length > 0 ? { acceptPolicies: agree } : {}),
-        /* A request shows no way to pay: it names none, and the owner picks on accepting
+      const answer = await holds.checkout(
+        { ...selection, extras: extraList },
+        {
+          guest: {
+            firstName: guest.firstName.trim(),
+            lastName: guest.lastName.trim(),
+            email: guest.email.trim(),
+            ...(guest.phone.trim()
+              ? { phone: guest.phone.trim(), whatsapp: guest.phone.trim() }
+              : {}),
+            ...(guest.nationality ? { nationality: guest.nationality } : {}),
+          },
+          ...(note ? { guestNote: note } : {}),
+          ...(dietary ? { dietary } : {}),
+          ...(stay && arrivalTime ? { arrivalTime } : {}),
+          locale,
+          ...(terms.length > 0 ? { acceptPolicies: agree } : {}),
+          /* A request shows no way to pay: it names none, and the owner picks on accepting
            (decision 397 keeps only what a guest chose). */
-        ...(request
-          ? {}
-          : {
-              payment:
-                picked === 'at_property' || picked === 'bank_transfer'
-                  ? { method: picked, amount: 'deposit' }
-                  : { method: 'online', amount: picked === 'full' ? 'full' : 'deposit' },
-            }),
-        returnUrl: confirmation.href,
-        quotedTotalMinor: quote.totalMinor,
-      });
+          ...(request
+            ? {}
+            : {
+                payment:
+                  picked === 'at_property' || picked === 'bank_transfer'
+                    ? { method: picked, amount: 'deposit' }
+                    : { method: 'online', amount: picked === 'full' ? 'full' : 'deposit' },
+              }),
+          returnUrl: confirmation.href,
+          quotedTotalMinor: quote.totalMinor,
+        }
+      );
       if (answer.payment.link) {
         setPhase({ kind: 'handoff', link: answer.payment.link, amountMinor: now });
         window.location.assign(answer.payment.link);
@@ -785,10 +394,12 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
         setQuote(details.quote as Quote);
         setChanged(true);
       } else if (code === BOOKING_ERRORS.holdExpired) {
-        holdRef.current = null;
+        holds.forget();
         setPhase({ kind: 'expired' });
       } else if (code === BOOKING_ERRORS.holdMismatch) {
-        if (selection) hold(selection);
+        /* Not what the page thought it held: held again. */
+        holds.forget();
+        hold(selection);
       } else if (code === BOOKING_ERRORS.unavailable) {
         setPhase(goneOf(details));
       } else if (code === BOOKING_ERRORS.termsNotAccepted) {
@@ -822,64 +433,6 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     policies: terms.length > 0 ? step++ : 0,
     pay: step++,
   };
-
-  const summary = (
-    <aside className="hl-jr-card hl-jr-summary hl-jr-checkout__side" aria-label={m.checkoutTitle}>
-      <p className="hl-jr-label">{m.checkoutTitle}</p>
-      {holdLine}
-      {quote ? (
-        <>
-          {lines.map((line, index) => (
-            <div key={index} className="hl-jr-line">
-              <span>{line.label}</span>
-              <span>{money(line.amountMinor)}</span>
-            </div>
-          ))}
-          <div className="hl-jr-total">
-            <span>{m.totalLabel}</span>
-            <b>{money(quote.totalMinor)}</b>
-          </div>
-          <div className="hl-jr-now">
-            <div>
-              <span>{request ? m.nothingNow : m.nowLabel}</span>
-              <span>{money(now)}</span>
-            </div>
-            {request ? null : (
-              <div>
-                <span>{m.laterLabel}</span>
-                <span>{money(later)}</span>
-              </div>
-            )}
-          </div>
-        </>
-      ) : quoteFailed ? (
-        <Problem view={view} text={m.quoteError}>
-          <button
-            type="button"
-            className="hl-jr-btn hl-jr-btn--ghost"
-            onClick={() => {
-              /* Asked again at once, as a first price. */
-              quotedKey.current = null;
-              setQuoteFailed(false);
-              setQuoteAsk((n) => n + 1);
-            }}
-          >
-            {m.retry}
-          </button>
-        </Problem>
-      ) : (
-        <Pending rows={3} />
-      )}
-      <button
-        type="submit"
-        className="hl-jr-btn hl-jr-btn--wide"
-        disabled={busy || phase.kind !== 'ready' || !quote}
-      >
-        <Icon view={view} name="lock" />
-        {cta}
-      </button>
-    </aside>
-  );
 
   return (
     <form
@@ -942,199 +495,45 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
         </Section>
 
         {stay ? (
-          <Section n={steps.extras} title={m.stepExtras}>
-            {request ? <p className="hl-jr-soft">{m.extrasOnRequest}</p> : null}
-            {offerExtras.map((extra) => {
-              const qty = extras[extra.id] ?? 0;
-              const on = qty > 0;
-              const max = extra.maxQty ?? 1;
-              return (
-                <div key={extra.id} className="hl-jr-extra">
-                  <label className="hl-jr-check">
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={(event) =>
-                        setExtras((current) => {
-                          const next = { ...current };
-                          if (event.target.checked) next[extra.id] = initialExtraQty(extra, party);
-                          else delete next[extra.id];
-                          return next;
-                        })
-                      }
-                    />
-                    <span>
-                      <b>{extra.name}</b>
-                      {extra.description ? <small>{extra.description}</small> : null}
-                    </span>
-                  </label>
-                  {on && max > 1 ? (
-                    <Stepper
-                      view={view}
-                      label={extra.name}
-                      value={qty}
-                      min={1}
-                      max={max}
-                      onChange={(value) =>
-                        setExtras((current) => ({ ...current, [extra.id]: value }))
-                      }
-                    />
-                  ) : (
-                    <span />
-                  )}
-                  <span className="hl-jr-num">{money(extra.priceMinor)}</span>
-                </div>
-              );
-            })}
-          </Section>
+          <ExtrasStep
+            view={view}
+            n={steps.extras}
+            request={request}
+            offerExtras={offerExtras}
+            extras={extras}
+            setExtras={setExtras}
+            party={party}
+            money={money}
+          />
         ) : null}
 
         {showExperiences && stay ? (
-          <Section n={steps.experience} title={m.stepExperience}>
-            <p className="hl-jr-soft">{m.experienceLead}</p>
-            {seatGone ? (
-              <Problem view={view} text={fill(m.experienceFull, { name: seatGone })} />
-            ) : null}
-            <div className="hl-jr-deps" role="radiogroup" aria-label={m.stepExperience}>
-              {(offered ?? []).map((entry) => {
-                const on = added?.departureId === entry.id;
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    className={on ? 'hl-jr-dep hl-jr-dep--on' : 'hl-jr-dep'}
-                    onClick={() => {
-                      setSeatGone('');
-                      addedName.current = entry.experience.name;
-                      const room = Math.max(1, entry.seatsLeft);
-                      const adults = Math.min(Math.max(1, stay.adults), room);
-                      setAdded(
-                        on
-                          ? null
-                          : {
-                              experienceId: entry.experience.id,
-                              departureId: entry.id,
-                              adults,
-                              children: Math.min(stay.childAges.length, room - adults),
-                            }
-                      );
-                    }}
-                  >
-                    <b>{entry.experience.name}</b>
-                    <span>
-                      {dayWeek(entry.localDate, locale)} ·{' '}
-                      {departureTime(entry.startsAt, offer.property.timezone, locale)}
-                    </span>
-                    <span>{plural(entry.seatsLeft, m.seatsLeft, locale)}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {added ? (
-              <ExperienceParty
-                view={view}
-                added={added}
-                under={childUnder(offer)}
-                room={offered?.find((entry) => entry.id === added.departureId)?.seatsLeft ?? 1}
-                onChange={setAdded}
-                onRemove={() => setAdded(null)}
-              />
-            ) : null}
-          </Section>
+          <ExperienceStep
+            view={view}
+            n={steps.experience}
+            offer={offer}
+            stay={stay}
+            offered={offered ?? []}
+            added={added}
+            setAdded={setAdded}
+            seatGone={seatGone}
+            onPick={(name) => {
+              setSeatGone('');
+              addedName.current = name;
+            }}
+          />
         ) : null}
 
-        <Section n={steps.details} title={m.stepDetails}>
-          <div className="hl-jr-grid2">
-            <Field
-              id={fieldId('firstName')}
-              label={m.firstName}
-              value={guest.firstName}
-              onChange={set('firstName')}
-              error={errors.firstName}
-              autoComplete="given-name"
-            />
-            <Field
-              id={fieldId('lastName')}
-              label={m.lastName}
-              value={guest.lastName}
-              onChange={set('lastName')}
-              error={errors.lastName}
-              autoComplete="family-name"
-            />
-            <Field
-              id={fieldId('email')}
-              label={m.email}
-              value={guest.email}
-              onChange={set('email')}
-              error={errors.email}
-              type="email"
-              autoComplete="email"
-            />
-            <Field
-              id={fieldId('phone')}
-              label={m.phone}
-              value={guest.phone}
-              onChange={set('phone')}
-              type="tel"
-              autoComplete="tel"
-            />
-            {stay ? (
-              <Field
-                id={fieldId('arrivalTime')}
-                label={m.arrivalTime}
-                value={guest.arrivalTime}
-                onChange={set('arrivalTime')}
-                type="time"
-              />
-            ) : null}
-            {askNationality ? (
-              <div className="hl-jr-input">
-                <label className="hl-jr-label" htmlFor={fieldId('nationality')}>
-                  {m.nationality}
-                </label>
-                <select
-                  id={fieldId('nationality')}
-                  value={guest.nationality}
-                  autoComplete="country"
-                  aria-describedby={`${fieldId('nationality')}-hint`}
-                  onChange={(event) => set('nationality')(event.target.value)}
-                >
-                  <option value="" />
-                  {countries.map((country) => (
-                    <option key={country.code} value={country.code}>
-                      {country.label}
-                    </option>
-                  ))}
-                </select>
-                <p id={`${fieldId('nationality')}-hint`} className="hl-jr-soft">
-                  {m.nationalityHint}
-                </p>
-              </div>
-            ) : null}
-            {withBoard ? (
-              <Field
-                id={fieldId('dietary')}
-                label={m.dietary}
-                hint={m.dietaryHint}
-                value={guest.dietary}
-                onChange={set('dietary')}
-                maxLength={DIETARY_MAX}
-                wide
-                multiline
-              />
-            ) : null}
-            <Field
-              id={fieldId('message')}
-              label={m.message}
-              value={guest.message}
-              onChange={set('message')}
-              wide
-              multiline
-            />
-          </div>
-        </Section>
+        <GuestForm
+          view={view}
+          n={steps.details}
+          guest={guest}
+          set={set}
+          errors={errors}
+          stay={Boolean(stay)}
+          countries={askNationality ? countries : null}
+          withBoard={withBoard}
+        />
 
         {terms.length > 0 ? (
           <Section n={steps.policies} title={m.stepPolicies}>
@@ -1159,57 +558,32 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
         ) : null}
 
         {request || !quote ? null : (
-          <Section n={steps.pay} title={m.stepPay}>
-            <div className="hl-jr-grid2" role="radiogroup" aria-label={m.stepPay}>
-              {choices.map((option) => {
-                const amount = settledBy(option, quote);
-                const title =
-                  option === 'deposit'
-                    ? fill(m.payDeposit, { percent: depositPercent })
-                    : option === 'full'
-                      ? m.payFull
-                      : option === 'at_property'
-                        ? m.payLater
-                        : m.payTransfer;
-                const hint =
-                  option === 'deposit'
-                    ? fill(m.payDepositHint, {
-                        amount: money(amount),
-                        rest: money(quote.totalMinor - amount),
-                      })
-                    : option === 'full'
-                      ? fill(m.payFullHint, { amount: money(amount) })
-                      : option === 'at_property'
-                        ? m.payLaterHint
-                        : m.payTransferHint;
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    role="radio"
-                    aria-checked={option === picked}
-                    className={option === picked ? 'hl-jr-choice hl-jr-choice--on' : 'hl-jr-choice'}
-                    onClick={() => setChoice(option)}
-                  >
-                    <span className="hl-jr-choice__dot" aria-hidden="true" />
-                    <b>{title}</b>
-                    <span className="hl-jr-choice__amount">{money(amount)}</span>
-                    <small>{hint}</small>
-                  </button>
-                );
-              })}
-            </div>
-            {picked === 'deposit' || picked === 'full' ? (
-              <p className="hl-jr-note">
-                <Icon view={view} name="lock" />
-                {view.buildId ? m.state.testCard : m.secureNote}
-              </p>
-            ) : null}
-          </Section>
+          <PayStep
+            view={view}
+            n={steps.pay}
+            quote={quote}
+            choices={choices}
+            picked={picked}
+            onPick={setChoice}
+            money={money}
+          />
         )}
         {problem ? <Problem view={view} text={problem} /> : null}
       </div>
-      {summary}
+      <Summary
+        view={view}
+        holdLine={holdLine}
+        quote={quote}
+        lines={lines}
+        request={request}
+        now={now}
+        later={later}
+        quoteFailed={quoteFailed}
+        onRetry={retry}
+        cta={cta}
+        disabled={busy || phase.kind !== 'ready' || !quote}
+        money={money}
+      />
       <div className="hl-jr-bar">
         <div>
           <small>{request ? m.nothingNow : m.nowLabel}</small>
