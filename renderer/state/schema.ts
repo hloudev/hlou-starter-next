@@ -14,6 +14,7 @@ import {
   isSlotRef,
   listSourceSchema,
 } from '../contracts';
+import { BOOKING_VERTICAL_KEYS, rendererVertical, verticalOfCollectionKey } from '../verticals';
 
 export { isStateRef, stateBoundSchema, stateRefSchema } from '../contracts';
 export { conditionSchema, whenSchema } from './condition';
@@ -159,7 +160,8 @@ export const BOOK_CHILD_AGE = 8;
  * reads `card | transfer`.
  */
 export const scopeBookSchema = z.object({
-  to: z.literal('journeys'),
+  /** The vertical it books with: one whose descriptor says `books` (`verticals.ts`). */
+  to: z.literal(BOOKING_VERTICAL_KEYS),
   /** A `choice` fed by `{ $journeys }`: a stay (unit type) or an activity. */
   stay: bookPathSchema,
   /** A `dateRange` (a stay's nights, an activity's days) or a `date` (one day). */
@@ -351,12 +353,6 @@ function recordsOf(source: unknown): ResolvedRecord[] {
   return isResolvedCollection(source) ? source.records : [];
 }
 
-/** The Journeys sources whose records are all of one kind. */
-const KIND_OF_SOURCE: Record<string, CatalogEntry['kind']> = {
-  'journeys.unitTypes': 'stay',
-  'journeys.experiences': 'activity',
-};
-
 /**
  * A Journeys record's kind, price basis and spec key, when it has them: `kind`
  * from the record (`{ $journeys: 'offer' }`) or its source, `basis` from the
@@ -368,19 +364,22 @@ function journeysTraits(
   source: unknown,
   priceField: string | undefined
 ): Pick<CatalogEntry, 'kind' | 'basis' | 'key'> {
+  /* A vertical source's resolved collection says so in its key (`journeys.unitTypes`). */
+  const vertical = isResolvedCollection(source)
+    ? verticalOfCollectionKey(source.collectionKey)
+    : null;
   const { kind: rawKind } = record.data;
   const kind =
     rawKind === 'stay' || rawKind === 'activity'
       ? rawKind
-      : isResolvedCollection(source)
-        ? KIND_OF_SOURCE[source.collectionKey]
+      : vertical
+        ? rendererVertical(vertical.key)?.sourceKinds[vertical.source]
         : undefined;
   const priced = priceField ? record.data[priceField] : undefined;
   const basis = [priced, record.data.priceFrom]
     .map((value) => (isRecord(value) ? value.basis : undefined))
     .find((value) => value === 'unit' || value === 'person');
-  const journeys = isResolvedCollection(source) && source.collectionKey.startsWith('journeys.');
-  const key = journeys && typeof record.data.key === 'string' ? record.data.key : '';
+  const key = vertical && typeof record.data.key === 'string' ? record.data.key : '';
   return {
     ...(kind ? { kind } : {}),
     ...(basis === 'unit' || basis === 'person' ? { basis } : {}),

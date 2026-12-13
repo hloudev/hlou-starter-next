@@ -1,3 +1,5 @@
+import { RENDERER_VERTICAL_KEYS } from '../verticals';
+
 /* -------------------------------------------------------------------------- */
 /*                                   FORMAT                                   */
 /* -------------------------------------------------------------------------- */
@@ -29,11 +31,11 @@ export const SITE_SPEC_COLLECTIONS_DIR = `${SITE_SPEC_ROOT}/collections`;
 export const SITE_SPEC_VERTICALS_DIR = `${SITE_SPEC_ROOT}/verticals`;
 
 /**
- * The verticals a spec may carry a file for (decision 395). A literal copy of
- * `VERTICALS` in `@hlou/contracts/verticals`, since the renderer imports no
- * `@hlou/*`; a contracts test keeps the two equal.
+ * The verticals a spec may carry a file for (decision 395): the renderer's own list
+ * (`verticals.ts`), a literal copy of `VERTICALS` in `@hlou/contracts/verticals`,
+ * since the renderer imports no `@hlou/*`; a contracts test keeps the two equal.
  */
-export const SITE_SPEC_VERTICALS = ['journeys'] as const;
+export const SITE_SPEC_VERTICALS = RENDERER_VERTICAL_KEYS;
 export type SiteSpecVerticalKey = (typeof SITE_SPEC_VERTICALS)[number];
 
 export function isSiteSpecVerticalKey(value: string): value is SiteSpecVerticalKey {

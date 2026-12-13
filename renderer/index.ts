@@ -5,6 +5,25 @@
 export * from './contracts';
 export { humanize } from './config';
 export { blockRegistry, BLOCK_KEYS, isBlockKey, resolveVideoSource } from './blocks';
+/* What each vertical puts on the wire (refactor V2): its blocks, sources, island, segment. */
+export {
+  blockVertical,
+  BOOKING_VERTICAL_KEYS,
+  isRendererVerticalKey,
+  RENDERER_VERTICAL_KEYS,
+  RENDERER_VERTICALS,
+  rendererVertical,
+  VERTICAL_BLOCK_KEYS,
+  verticalBindingOf,
+} from './verticals';
+export type {
+  BookingVerticalKey,
+  RendererVertical,
+  RendererVerticalKey,
+  VerticalBinding,
+  VerticalBlockKey,
+  VerticalIslandName,
+} from './verticals';
 export { SLOT_DISALLOWED, fontPropNames } from './config/fields';
 export type {
   BlockDefinition,

@@ -12,7 +12,10 @@ import type {
   ResolvedMedia,
   SlotRef,
   StateRef,
+  VerticalRef,
 } from './index';
+
+import { RENDERER_VERTICALS, verticalBindingOf } from '../verticals';
 
 /* The contracts' guards and constants, free of zod on purpose: the block
    markup a browser island draws (`blocks/shared.tsx`, `blocks/media.ts`)
@@ -118,15 +121,10 @@ export function isStateRef(value: unknown): value is StateRef {
 /**
  * What a `{ $journeys }` binding reads: the Hlou Journeys
  * offer the site snapshot carries (`snapshot.verticals.journeys`), read-only.
- * `offer` (decision 397): the stays then the activities, each with its `kind`.
+ * The list is the vertical's own (`verticals.ts`); `$journeys` is the alias of
+ * `{ $vertical: { key: 'journeys', source } }`, kept for every stored document.
  */
-export const JOURNEYS_SOURCES = [
-  'unitTypes',
-  'experiences',
-  'extras',
-  'property',
-  'offer',
-] as const;
+export const JOURNEYS_SOURCES = RENDERER_VERTICALS.journeys.bindingSources;
 export type JourneysSource = (typeof JOURNEYS_SOURCES)[number];
 
 export function isJourneysRef(value: unknown): value is JourneysRef {
@@ -135,6 +133,14 @@ export function isJourneysRef(value: unknown): value is JourneysRef {
     typeof value.$journeys === 'string' &&
     (JOURNEYS_SOURCES as readonly string[]).includes(value.$journeys)
   );
+}
+
+/**
+ * A binding to a vertical's read-only source, in either spelling
+ * (`{ $vertical: { key, source } }`, or a vertical's alias such as `{ $journeys }`).
+ */
+export function isVerticalRef(value: unknown): value is VerticalRef | JourneysRef {
+  return verticalBindingOf(value) !== null;
 }
 
 /* -------------------------------------------------------------------------- */

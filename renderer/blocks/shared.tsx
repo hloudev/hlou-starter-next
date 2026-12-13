@@ -12,6 +12,7 @@ import type {
   ResolvedRecord,
   SiteThemeTypography,
   StateRef,
+  VerticalRef,
 } from '../contracts';
 import type { IconName } from './icon-paths';
 import type { ColorValue, FontValue } from './style-props';
@@ -261,7 +262,7 @@ export function literalMedia(value: unknown): ResolvedMedia | null {
 }
 
 export function collectionOf(
-  value: CollectionRef | JourneysRef | ResolvedCollection | null | undefined
+  value: CollectionRef | JourneysRef | VerticalRef | ResolvedCollection | null | undefined
 ) {
   return isResolvedCollection(value) ? value : null;
 }

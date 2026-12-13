@@ -20,6 +20,7 @@ import {
 
 import { pageDocumentSchema, siteComponentSchema } from '../doc/schema';
 import { DEFAULT_MOTION_PERSONALITY, motionPersonalitySchema } from '../motion/personality';
+import { RENDERER_VERTICAL_KEYS, RENDERER_VERTICALS, rendererVertical } from '../verticals';
 
 /* The guards and constants a browser island reads, kept free of zod (`guards.ts`). */
 export {
@@ -37,6 +38,7 @@ export {
   isSlotRef,
   isStateRef,
   isThemeRoleKey,
+  isVerticalRef,
   JOURNEYS_SOURCES,
   MEDIA_RENDITION_PRESETS,
   SITE_SCHEME_KEY,
@@ -627,6 +629,24 @@ export type RecordRef = z.infer<typeof recordRefSchema>;
 export const journeysRefSchema = z.object({ $journeys: z.enum(JOURNEYS_SOURCES) });
 export type JourneysRef = z.infer<typeof journeysRefSchema>;
 
+/**
+ * A block prop fed by a vertical's read-only source, whichever vertical it is
+ * (refactor V2): `{ $vertical: { key: 'journeys', source: 'unitTypes' } }`. The
+ * vertical's snapshot part (`snapshot.verticals[key]`) resolved into a collection, as
+ * `{ $journeys }` is — which stays valid, means the same, and is what every stored
+ * document, seed and starter folder carries. `verticals.ts` lists each vertical's
+ * sources; a source its vertical does not have is refused.
+ */
+export const verticalRefSchema = z.object({
+  $vertical: z
+    .object({ key: z.enum(RENDERER_VERTICAL_KEYS), source: z.string().min(1) })
+    .refine(({ key, source }) => rendererVertical(key)?.bindingSources.includes(source) === true, {
+      path: ['source'],
+      message: 'Not a source of this vertical',
+    }),
+});
+export type VerticalRef = z.infer<typeof verticalRefSchema>;
+
 export type Bound<T> = T | SlotRef | RecordRef;
 
 /**
@@ -764,12 +784,13 @@ export const collectionSourceSchema = collectionRefSchema.meta({
 } satisfies BoundMeta);
 
 /**
- * A list's source: a collection, or the site's Journeys offer (`{ $journeys }`).
- * The inspector edits the collection half; the Journeys half is
+ * A list's source: a collection, or a vertical's read-only source — the site's
+ * Journeys offer as `{ $journeys }`, or any vertical's as `{ $vertical }`.
+ * The inspector edits the collection half; the vertical half is
  * written by the seed, the agent or a template.
  */
 export const listSourceSchema = z
-  .union([collectionRefSchema, journeysRefSchema])
+  .union([collectionRefSchema, journeysRefSchema, verticalRefSchema])
   .meta({ hl: 'collection' } satisfies BoundMeta);
 
 export const formSourceSchema = formRefSchema.meta({ hl: 'form' } satisfies BoundMeta);
@@ -1073,7 +1094,6 @@ export type LiveRecordsResponse = z.infer<typeof liveRecordsResponseSchema>;
 
 const FORMS_SEGMENT = '/public/forms/';
 const RECORDS_SEGMENT = '/public/records/';
-const JOURNEYS_SEGMENT = '/public/journeys/';
 
 /**
  * The records base a site reads from, derived from the form base every
@@ -1093,8 +1113,22 @@ export function recordsEndpointFromFormEndpoint(formEndpoint: string): string {
  * the kernel build and the starter need nothing new. Empty in, empty out.
  */
 export function bookingEndpointFromFormEndpoint(formEndpoint: string): string {
+  return verticalEndpointFromFormEndpoint(formEndpoint, 'journeys');
+}
+
+/**
+ * A vertical's public API for this site, derived from the form base the same way
+ * (`…/public/forms/<projectId>/` → `…<the vertical's segment><projectId>`): the
+ * segment is the vertical's own (`verticals.ts`). Empty in, empty out.
+ */
+export function verticalEndpointFromFormEndpoint(
+  formEndpoint: string,
+  key: keyof typeof RENDERER_VERTICALS
+): string {
   if (!formEndpoint.includes(FORMS_SEGMENT)) return '';
-  return formEndpoint.replace(FORMS_SEGMENT, JOURNEYS_SEGMENT).replace(/\/+$/, '');
+  return formEndpoint
+    .replace(FORMS_SEGMENT, RENDERER_VERTICALS[key].publicSegment)
+    .replace(/\/+$/, '');
 }
 
 /** One collection's URL under a records base, with the locale and the build. */

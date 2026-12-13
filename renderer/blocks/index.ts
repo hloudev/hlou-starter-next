@@ -26,18 +26,6 @@ import { headerBlock } from './header';
 import { headingBlock } from './heading';
 import { heroBlock } from './hero';
 import { imageBlock } from './image';
-import {
-  availabilityCalendarBlock,
-  bookingCheckoutBlock,
-  bookingConfirmationBlock,
-  bookingSearchBlock,
-  directionsBlock,
-  experienceDetailBlock,
-  experienceListBlock,
-  priceFromBlock,
-  unitTypeDetailBlock,
-  unitTypeListBlock,
-} from './journeys';
 import { listBlock } from './list';
 import { listingsBlock } from './listings';
 import { logoCloudBlock } from './logoCloud';
@@ -62,6 +50,9 @@ import { textBlock } from './text';
 import { themeToggleBlock } from './themeToggle';
 import { videoBlock } from './video';
 
+import { VERTICAL_BLOCK_KEYS } from '../verticals';
+import { VERTICAL_BLOCKS } from '../verticals.server';
+
 /* -------------------------------------------------------------------------- */
 /*                                  REGISTRY                                  */
 /* -------------------------------------------------------------------------- */
@@ -82,17 +73,8 @@ export const BLOCK_KEYS = [
   'choiceCards',
   'steps',
   'summary',
-  // booking (Hlou Journeys): the « Réservation » shelf
-  'bookingSearch',
-  'unitTypeList',
-  'unitTypeDetail',
-  'availabilityCalendar',
-  'priceFrom',
-  'experienceList',
-  'experienceDetail',
-  'bookingCheckout',
-  'bookingConfirmation',
-  'directions',
+  // the verticals' blocks (`verticals.ts`): Hlou Journeys' « Réservation » shelf
+  ...VERTICAL_BLOCK_KEYS,
   'tabs',
   'modal',
   'floating',
@@ -145,16 +127,7 @@ export const blockRegistry: Record<BlockKey, BlockDefinition> = {
   choiceCards: choiceCardsBlock,
   steps: stepsBlock,
   summary: summaryBlock,
-  bookingSearch: bookingSearchBlock,
-  unitTypeList: unitTypeListBlock,
-  unitTypeDetail: unitTypeDetailBlock,
-  availabilityCalendar: availabilityCalendarBlock,
-  priceFrom: priceFromBlock,
-  experienceList: experienceListBlock,
-  experienceDetail: experienceDetailBlock,
-  bookingCheckout: bookingCheckoutBlock,
-  bookingConfirmation: bookingConfirmationBlock,
-  directions: directionsBlock,
+  ...VERTICAL_BLOCKS,
   tabs: tabsBlock,
   modal: modalBlock,
   floating: floatingBlock,

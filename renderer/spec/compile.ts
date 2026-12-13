@@ -29,12 +29,13 @@ import { withBlockDefaults } from './block-props';
 import { isSiteSpecMediaPath, parseSiteSpecContentKey, SITE_SPEC_SITE_SCOPE } from './paths';
 import { siteSpecVerticalBody } from './schema';
 import { validateSiteSpec } from './validate';
-import { compileJourneysSpec } from './verticals-journeys';
 
 import { fieldCopy, siteSnapshotSchema, siteThemeTokensSchema } from '../contracts';
 import { componentsFromSiteComposition, fromPuckData, withChromeInstances } from '../doc/from-puck';
 import { subtreeIds } from '../doc/tree';
 import { resolveAttribution } from '../site/attribution';
+import { RENDERER_VERTICAL_KEYS } from '../verticals';
+import { RENDERER_VERTICAL_SERVER } from '../verticals.server';
 
 /*
  * The spec's first compiler (one spec, two compilers):
@@ -424,9 +425,9 @@ class MediaTable {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Each vertical file the starter can paint (decision 395): Journeys' offer under
- * `verticals.journeys`, as Hlou's own snapshot carries it. `undefined` when the
- * spec has none.
+ * Each vertical file the starter can paint (decision 395), compiled by the vertical's
+ * own contributor (`verticals.server.ts`): Journeys' offer under `verticals.journeys`,
+ * as Hlou's own snapshot carries it. `undefined` when the spec has none.
  */
 function compileVerticals(
   spec: SiteSpec,
@@ -438,14 +439,15 @@ function compileVerticals(
     (code) => enabled.includes(code)
   );
   const out: NonNullable<SiteSnapshot['verticals']> = {};
-  const journeys = spec.verticals.journeys;
-  if (journeys) {
-    const compiled = compileJourneysSpec(siteSpecVerticalBody(journeys), {
+  for (const key of RENDERER_VERTICAL_KEYS) {
+    const file = spec.verticals[key];
+    if (!file) continue;
+    const compiled = RENDERER_VERTICAL_SERVER[key].compileSpec(siteSpecVerticalBody(file), {
       locales,
       media: (path) => media.id(path),
       isMediaPath: isSiteSpecMediaPath,
     });
-    if (compiled) out.journeys = compiled;
+    if (compiled) out[key] = compiled;
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }

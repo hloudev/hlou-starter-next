@@ -4,6 +4,7 @@
 
 import type { ReactElement } from 'react';
 import type { z } from 'zod';
+import type { VerticalBlockKey } from '../../verticals';
 import type { BlockDefinition, BlockProps } from '../types';
 import type { JourneysKind } from './island-props';
 import { JourneysShell } from './Component';
@@ -26,9 +27,36 @@ import {
 
 const STYLE = { style: {}, elements: {} };
 
+/**
+ * What each block is for, in an agent's terms (`BlockDefinition.purpose`): the design
+ * agent's `list_block_types` reads it from the definition, so the vertical's blocks are
+ * described where they are defined and no core file holds a Journeys paragraph.
+ */
+const PURPOSES: Record<VerticalBlockKey<'journeys'>, string> = {
+  bookingSearch:
+    'Hlou Journeys (Journeys sites only): the stay search — dates and guests (children with ages), then « Voir les disponibilités » to `resultsHref` with `?from&to&adults&children`. `look` hero (on a photo) or compact. While the site takes no bookings it draws « Réservations bientôt ouvertes » / « fermées ». Content comes from the booking API, never from props.',
+  unitTypeList:
+    'Hlou Journeys: the stays free on the searched dates with their price (taken ones greyed with nearby free dates), or « à partir de » without dates. `showSearch` adds the compact search, `showExperiences` the outings under it. Links: `detailHref`, `experienceHref`, `checkoutHref`.',
+  unitTypeDetail:
+    'Hlou Journeys: one unit type (`unitTypeId`, or `?unit=` from the list): gallery, description, amenities, the availability calendar and a sticky card that prices the stay, then `checkoutHref`.',
+  availabilityCalendar:
+    'Hlou Journeys: a two-month calendar for one unit type (`unitTypeId` or `?unit=`) that prices the dates picked, then `checkoutHref`.',
+  priceFrom:
+    'Hlou Journeys: « à partir de 240 TND / nuit » for `unitTypeId` or `experienceId` (both empty: the lowest stay price), read live.',
+  experienceList:
+    'Hlou Journeys: the outings with their length and « à partir de », each linking to `experienceHref?experience=<id>`.',
+  experienceDetail:
+    'Hlou Journeys: one outing (`experienceId` or `?experience=`): its next departures with the seats left, participants, then `checkoutHref`.',
+  bookingCheckout:
+    'Hlou Journeys: the one-page checkout (stay, extras, guest, policies, payment) with the 15-minute hold and the amount charged now; the payment returns to `confirmationHref`. Put it alone on its page.',
+  bookingConfirmation:
+    'Hlou Journeys: the confirmation page the payment returns to (`?booking=<token>`): paid, deposit, on site, request or failed with a retry.',
+  directions: 'Hlou Journeys: the property’s address, GPS, route link, phone and WhatsApp.',
+};
+
 /** A block drawn by the Journeys shell as `kind`, on the « Réservation » shelf. */
 function journeysBlock<S extends z.ZodObject>(
-  key: string,
+  key: VerticalBlockKey<'journeys'>,
   kind: JourneysKind,
   schema: S,
   defaults: z.infer<S>
@@ -37,6 +65,7 @@ function journeysBlock<S extends z.ZodObject>(
     key,
     label: key,
     category: 'booking',
+    purpose: PURPOSES[key],
     schema,
     defaults,
     Component: (props: BlockProps<z.infer<S>>): ReactElement => (

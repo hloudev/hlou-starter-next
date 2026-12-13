@@ -16,17 +16,15 @@ import type {
   SiteLocaleInfo,
   SiteSnapshot,
 } from '../contracts';
-import type { JourneysSource } from '../contracts/guards';
 import type { DocNode, PageDocument } from '../doc/schema';
+import type { VerticalBinding } from '../verticals';
 import { prefixHref } from './href';
 import { applyQuery } from './query';
 
 import { blockRegistry, isBlockKey } from '../blocks';
-import { readJourneysSnapshot, resolveJourneysSource } from '../blocks/journeys/snapshot';
 import {
   isCollectionRef,
   isFormRef,
-  isJourneysRef,
   isMediaSize,
   isRecordRef,
   isResolvedMedia,
@@ -38,6 +36,8 @@ import {
 } from '../contracts';
 import { INSTANCE_NODE_TYPE } from '../doc/schema';
 import { childrenOf, slotsOf } from '../doc/tree';
+import { verticalBindingOf } from '../verticals';
+import { RENDERER_VERTICAL_SERVER } from '../verticals.server';
 
 export { ariaCurrent, currentLink, prefixHref } from './href';
 
@@ -303,13 +303,15 @@ function resolveCollection(
 }
 
 /**
- * `{ $journeys: source }`: the site's Hlou Journeys offer from
- * `snapshot.verticals.journeys`, as a static collection in this locale. A
- * site without it resolves to an empty one.
+ * A vertical's source (`{ $vertical: { key, source } }`, or its alias such as
+ * `{ $journeys: source }`): the vertical's part of the snapshot
+ * (`snapshot.verticals[key]`) as a static collection in this locale, read by the
+ * vertical's own resolver (`verticals.server.ts`). A site without it resolves to an
+ * empty one.
  */
-function resolveJourneys(source: JourneysSource, ctx: Context): ResolvedCollection {
-  return resolveJourneysSource(
-    readJourneysSnapshot(verticalData(ctx.snapshot.verticals, 'journeys')),
+function resolveVertical({ key, source }: VerticalBinding, ctx: Context): ResolvedCollection {
+  return RENDERER_VERTICAL_SERVER[key].resolveSource(
+    verticalData(ctx.snapshot.verticals, key),
     source,
     { locale: ctx.locale, source: ctx.source, media: ctx.snapshot.media }
   );
@@ -388,8 +390,9 @@ function resolveValue(
   if (isFormRef(value)) {
     return resolveForm(value.$form, ctx) ?? value;
   }
-  if (isJourneysRef(value)) {
-    return resolveJourneys(value.$journeys, ctx);
+  const vertical = verticalBindingOf(value);
+  if (vertical) {
+    return resolveVertical(vertical, ctx);
   }
   if (Array.isArray(value)) {
     return value.map((item, index) => resolveValue(item, type, [...path, index], ctx));
@@ -486,8 +489,8 @@ function resolveOverrides(
  * locale's content (the source locale, then the node's OWN block default at
  * its own path, nested or not), `{ $collection }` → published records
  * after `query`, `{ $form }` → the form and its fields, `{ $record }` → the
- * current record's field on a template page, `{ $journeys }` → the site's
- * Journeys offer as a collection. `rootProps` is left as is. Pure.
+ * current record's field on a template page, a vertical's source (`{ $vertical }`,
+ * `{ $journeys }`) → that vertical's offer as a collection. `rootProps` is left as is. Pure.
  */
 export function resolveDoc(input: ResolveDocInput): ResolvedDoc {
   const ctx = createContext(input);

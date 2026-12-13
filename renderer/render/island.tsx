@@ -3,6 +3,7 @@
 /* -------------------------------------------------------------------------- */
 
 import type { ComponentProps, ReactElement } from 'react';
+import type { VerticalIslandName } from '../verticals';
 
 import { CarouselClient } from '../blocks/carousel/CarouselClient';
 import { ChoiceCardsClient } from '../blocks/choiceCards/ChoiceCardsClient';
@@ -35,7 +36,7 @@ export const ISLANDS = {
   choiceCards: ChoiceCardsClient,
   datePicker: DatePickerClient,
   form: FormClient,
-  /* Every Hlou Journeys block: one island, one lazy chunk. */
+  /* A vertical's island (`verticals.ts`): every Hlou Journeys block, one lazy chunk. */
   journeys: JourneysClient,
   lightbox: LightboxClient,
   liveList: LiveListClient,
@@ -52,6 +53,10 @@ export const ISLANDS = {
 } as const;
 
 export type IslandName = keyof typeof ISLANDS;
+
+/* Every island a vertical's descriptor names is mounted above: one that is not does
+   not compile. */
+ISLANDS satisfies Record<VerticalIslandName, unknown>;
 
 /** The attribute a marker carries its island's name in. */
 export const ISLAND_ATTRIBUTE = 'data-hl-island';

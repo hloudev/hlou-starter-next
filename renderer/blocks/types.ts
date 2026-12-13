@@ -118,6 +118,12 @@ export interface BlockDefinition<S extends z.ZodObject = z.ZodObject, P = z.infe
   /** A stable KEY, equal to `key` — consumers translate it (`Design.blocks.<key>`); it is never shown raw. */
   label: string;
   category: BlockCategory;
+  /**
+   * What the block is for, in an agent's terms (English, as the design agent's tools
+   * are). Set by a vertical's blocks, which describe themselves; the renderer's own
+   * are described by the agent's table (`@hlou/feature-design`).
+   */
+  purpose?: string;
   /** Stored props — what the composition contains before resolution. */
   schema: S;
   defaults: z.infer<S>;
