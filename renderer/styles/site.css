@@ -1659,6 +1659,52 @@
     margin: 0 0 16px;
   }
 
+  /* A preview build's notice: the same sandbox stripe, over the
+     top of every page and outside the site's scope, so it takes none of the
+     site's tokens. In the flow: a sticky or overlay header sits below it. */
+  .hl-preview-notice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding-block: 8px;
+    padding-inline: 20px 12px;
+    background: repeating-linear-gradient(-45deg, #b6b1f8 0 10px, #c9c5fa 10px 20px);
+    color: #100f0d;
+    font-family: system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .hl-preview-notice__text {
+    margin: 0;
+    text-align: center;
+  }
+  .hl-preview-notice__text strong {
+    font-weight: 700;
+  }
+  .hl-preview-notice__close {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 28px;
+    block-size: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(16 15 13 / 0.08);
+    color: inherit;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .hl-preview-notice__close:hover {
+    background: rgb(16 15 13 / 0.16);
+  }
+  .hl-preview-notice__close:focus-visible {
+    outline: 2px solid #100f0d;
+    outline-offset: 2px;
+  }
+
   /* Setup and paused (13J, 13K): a calm card in place of the search. */
   .hl-jr-state {
     display: flex;

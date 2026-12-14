@@ -33,6 +33,7 @@ import { motionOrigins } from '../motion/bridge';
 import { hasMotion } from '../motion/compile';
 import { resolveDoc } from '../resolve';
 import { attributionFooter } from '../site/attribution-footer';
+import { previewNoticeMessages } from '../site/messages';
 
 /* -------------------------------------------------------------------------- */
 /*                                    TYPES                                   */
@@ -233,24 +234,67 @@ export function SiteRender({
     },
   });
 
+  /* A preview build says so over every page: `formBuildId` is
+     only ever a preview build's, so a production page never draws it. */
+  const notice =
+    formBuildId && mode !== 'canvas' ? (
+      <PreviewNotice
+        buildId={formBuildId}
+        locale={resolved.locale}
+        journeys={snapshot.verticals?.journeys !== undefined}
+        markers={islands}
+      />
+    ) : null;
+
   /* The motion runtime: one island at the end of a page
      that carries motion — its own or its components'. A page without any
      ships no motion code. Never in the canvas, which runs its own (MO5). */
-  if (mode === 'canvas' || !hasMotion(resolved.doc, drawn)) return drawnPage;
-  const origins = motionOrigins(formEndpoint, records);
+  const motion = mode !== 'canvas' && hasMotion(resolved.doc, drawn);
+  if (!motion && !notice) return drawnPage;
+  const origins = motion ? motionOrigins(formEndpoint, records) : [];
   return (
     <>
+      {notice}
       {drawnPage}
-      <Island
-        name="motion"
-        props={{
-          personality: themeMotion(snapshot.theme),
-          dir: resolved.dir,
-          /* Who may replay it from Preview by message: the control plane. */
-          ...(origins.length > 0 ? { origins } : {}),
-        }}
-        markers={islands}
-      />
+      {motion ? (
+        <Island
+          name="motion"
+          props={{
+            personality: themeMotion(snapshot.theme),
+            dir: resolved.dir,
+            /* Who may replay it from Preview by message: the control plane. */
+            ...(origins.length > 0 ? { origins } : {}),
+          }}
+          markers={islands}
+        />
+      ) : null}
     </>
+  );
+}
+
+/** The preview notice's island, in the page's language. */
+function PreviewNotice({
+  buildId,
+  locale,
+  journeys,
+  markers,
+}: {
+  buildId: string;
+  locale: string;
+  journeys: boolean;
+  markers: boolean;
+}): ReactElement {
+  const copy = previewNoticeMessages(locale);
+  return (
+    <Island
+      name="previewNotice"
+      props={{
+        buildId,
+        title: copy.title,
+        body: journeys ? `${copy.body} ${copy.journeys}` : copy.body,
+        dismiss: copy.dismiss,
+      }}
+      markers={markers}
+    />
   );
 }

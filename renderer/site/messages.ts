@@ -359,6 +359,44 @@ function copyLocale(locale: string): 'fr' | 'en' | 'ar' {
   return primary === 'fr' || primary === 'ar' ? primary : 'en';
 }
 
+/**
+ * The notice a preview build draws at the top of every page: it
+ * is not the live site, and what a visitor sends from it is test data. A
+ * Journeys site adds the booking line its ribbon already says.
+ */
+export type PreviewNoticeMessages = {
+  title: string;
+  body: string;
+  journeys: string;
+  dismiss: string;
+};
+
+const PREVIEW_NOTICE: Record<'fr' | 'en' | 'ar', PreviewNoticeMessages> = {
+  fr: {
+    title: 'Bac à sable',
+    body: 'Cette version de test n’est pas le site en ligne\u00a0: les formulaires et réservations envoyés d’ici sont des données de test.',
+    journeys: 'Rien n’est débité, les e-mails partent à l’équipe.',
+    dismiss: 'Masquer ce bandeau',
+  },
+  en: {
+    title: 'Sandbox',
+    body: 'This test version is not the live site: forms and bookings sent from here are test data.',
+    journeys: 'Nothing is charged, emails go to the team.',
+    dismiss: 'Hide this notice',
+  },
+  ar: {
+    title: 'بيئة التجربة',
+    body: 'هذه نسخة تجريبية وليست الموقع المنشور: النماذج والحجوزات المرسلة من هنا بيانات تجريبية.',
+    journeys: 'لا يُخصم شيء، والرسائل تذهب إلى الفريق.',
+    dismiss: 'إخفاء هذا الشريط',
+  },
+};
+
+/** The preview notice's copy for a locale, matched as the chrome is (`copyLocale`). */
+export function previewNoticeMessages(locale: string): PreviewNoticeMessages {
+  return PREVIEW_NOTICE[copyLocale(locale)];
+}
+
 /** The chrome copy for a locale (`copyLocale`). */
 export function chromeMessages(locale: string): ChromeMessages {
   return MESSAGES[copyLocale(locale)];

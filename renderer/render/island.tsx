@@ -21,6 +21,7 @@ import { SummaryClient } from '../blocks/summary/SummaryClient';
 import { TabsClient } from '../blocks/tabs/TabsClient';
 import { ThemeToggleClient } from '../blocks/themeToggle/ThemeToggleClient';
 import { MotionRuntimeClient } from '../motion/MotionRuntimeClient';
+import { PreviewNoticeClient } from '../site/PreviewNoticeClient';
 
 /* -------------------------------------------------------------------------- */
 /*                                  CONSTANTS                                 */
@@ -44,6 +45,8 @@ export const ISLANDS = {
   modal: ModalClient,
   /* The page motion runtime: renders nothing, plays every `data-hl-motion`. */
   motion: MotionRuntimeClient,
+  /* A preview build's notice: never on a production page. */
+  previewNotice: PreviewNoticeClient,
   quantity: QuantityClient,
   scope: ScopeRuntimeClient,
   steps: StepsClient,

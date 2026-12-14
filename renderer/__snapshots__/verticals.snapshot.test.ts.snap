@@ -5255,6 +5255,7 @@ exports[`what is on the wire > keeps the islands, the sources, the spec’s vert
     "menu",
     "modal",
     "motion",
+    "previewNotice",
     "quantity",
     "scope",
     "steps",
