@@ -355,7 +355,7 @@ class MediaTable {
     visit(spec.site);
     for (const slug of Object.keys(spec.pages).sort()) visit(spec.pages[slug]);
     for (const key of Object.keys(spec.collections).sort()) visit(spec.collections[key]);
-    /* A vertical's body names its photos the same way (decision 395). */
+    /* A vertical's body names its photos the same way. */
     for (const key of Object.keys(spec.verticals).sort()) visit(spec.verticals[key]);
     /* A medium's own text in a locale (`media[path].alt`) wins; else the first
        media value's `alt` in file order. */
@@ -425,7 +425,7 @@ class MediaTable {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Each vertical file the starter can paint (decision 395), compiled by the vertical's
+ * Each vertical file the starter can paint, compiled by the vertical's
  * own contributor (`verticals-server.ts`): Journeys' offer under `verticals.journeys`,
  * as Hlou's own snapshot carries it. `undefined` when the spec has none.
  */

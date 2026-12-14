@@ -41,7 +41,7 @@ export interface ScopeStore {
   /**
    * A read-only channel written from outside the scope's fields: `name`'s
    * keys read as `$state: '<name>.<key>'` after the derived values (the book
-   * island's `quote`, decision 396). Never stored.
+   * island's `quote`). Never stored.
    */
   put(name: string, value: Record<string, unknown>): void;
   /** The form island calls it on success: emits `submitted`, resets, clears storage. */

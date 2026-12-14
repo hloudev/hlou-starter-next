@@ -166,7 +166,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     () => extraChoices(extras, offer?.extras ?? []),
     [extras, offer?.extras]
   );
-  /* Meals are in the booking: the kitchen wants to know what the guests eat (decision 397). */
+  /* Meals are in the booking: the kitchen wants to know what the guests eat. */
   const withBoard = (offer?.extras ?? []).some(
     (extra) => extra.kind === 'board' && (extras[extra.id] ?? 0) > 0
   );
@@ -448,7 +448,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
           locale,
           ...(terms.length > 0 ? { acceptPolicies: agree } : {}),
           /* A request shows no way to pay: it names none, and the owner picks on accepting
-           (decision 397 keeps only what a guest chose). */
+           (only what a guest chose is kept). */
           ...(request
             ? {}
             : {

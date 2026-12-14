@@ -38,7 +38,7 @@ export type Guest = {
   message: string;
   /** ISO-2, or empty. */
   nationality: string;
-  /** The guests' dietary needs: asked with a board extra (decision 397). */
+  /** The guests' dietary needs: asked with a board extra. */
   dietary: string;
 };
 

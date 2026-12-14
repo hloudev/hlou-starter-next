@@ -716,11 +716,11 @@ export type SiteSpecCollection = z.infer<typeof siteSpecCollectionSchema>;
 /* -------------------------------------------------------------------------- */
 
 /**
- * `hlou/site/verticals/<key>.json` (decision 395): a vertical's own data, its
+ * `hlou/site/verticals/<key>.json`: a vertical's own data, its
  * offer for Journeys. The format checks the envelope only — `format`, and the
  * file's name naming a vertical (`SITE_SPEC_VERTICALS`). Every other key is
  * the vertical's body, which the vertical validates with its own schema on
- * import (`SpecVerticalContributor` in `@hlou/contracts/verticals`).
+ * import (its `SpecVerticalContributor`).
  */
 export const siteSpecVerticalSchema = z.looseObject({
   $schema,

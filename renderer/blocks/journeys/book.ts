@@ -15,7 +15,7 @@ import { fill, isStayDay, money, plural, shiftDay } from './format';
 import { registerBooker } from '../../state/book-bridge';
 
 /*
- * A scope that books with Hlou Journeys (decision 396): the site's own
+ * A scope that books with Hlou Journeys: the site's own
  * wizard — a stay or activity choice, dates, the party, extras, the way to
  * pay — drives the public booking API itself. Pure mapping first (the scope's
  * values → a selection), then the controller the book island starts: a live

@@ -13,7 +13,7 @@ import type { JourneysMessages } from './messages';
 
 /**
  * The eleven Journeys blocks, as the one island tells them apart, and `book`:
- * a booking scope's book island (decision 396), which draws nothing.
+ * a booking scope's book island, which draws nothing.
  */
 export type JourneysKind =
   | 'book'
@@ -64,7 +64,7 @@ export type JourneysHrefs = {
 };
 
 /**
- * A booking scope's `book` config as its island reads it (decision 396): the
+ * A booking scope's `book` config as its island reads it: the
  * scope's id, its paths, the child age filled in, the hrefs resolved (base
  * path included).
  */

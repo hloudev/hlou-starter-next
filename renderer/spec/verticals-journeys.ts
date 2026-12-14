@@ -18,7 +18,7 @@ import type {
  * « à partir de » the way a Hlou build would.
  *
  * The body's shape is Hlou Journeys' (`journeysSpecBodySchema` in
- * `@hlou/vertical-journeys/contracts/spec`); the renderer imports nothing of
+ * its spec contract); the renderer imports nothing of
  * Hlou's, so this reads its own copy of it, leniently: Hlou validates the file
  * on import, and here an entry missing what a block needs is left out rather
  * than failing the compile. `journeys-site-contract.test.ts` in the API holds

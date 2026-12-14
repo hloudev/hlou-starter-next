@@ -26,7 +26,7 @@ import { BOOKING_ERRORS, BookingApiError, postBooking } from '../api';
  *
  * A checkout whose answer never came may have booked. The same selection
  * sends the same hold again and the server answers the booking it made
- * (decision 399). Another selection must not book beside it: once the server
+ *. Another selection must not book beside it: once the server
  * says that hold is gone, the next checkout first asks with it — which can
  * only answer the booking made from it or refuse, a hold that is gone books
  * nothing — and books the new selection only after a refusal.
@@ -102,11 +102,22 @@ export function createHolds(target: ApiTarget) {
 
   /* What the slot holds now (another tab may have changed it). No storage (a
      private window, a server): the hold lives as long as the page. */
+  /* Storage that failed once (full, or blocked half-way) is not read again: what this
+     page knows is then the truth, or a write that did not land would bring back the hold
+     before it at every read. */
+  let deaf = false;
   const load = () => {
     const storage = siteStorage();
-    if (!storage) return;
+    if (!storage || deaf) return;
+    let raw: string | null;
     try {
-      const kept = JSON.parse(storage.getItem(slot) ?? '[null,null,null]') as Kept;
+      raw = storage.getItem(slot);
+    } catch {
+      deaf = true;
+      return;
+    }
+    try {
+      const kept = JSON.parse(raw ?? '[null,null,null]') as Kept;
       [held, doubt] = kept;
       released = kept[2] ?? null;
     } catch {
@@ -121,7 +132,7 @@ export function createHolds(target: ApiTarget) {
       if (!held && !doubt && !released) storage?.removeItem(slot);
       else storage?.setItem(slot, JSON.stringify([held, doubt, released] satisfies Kept));
     } catch {
-      /* Full or blocked: as above. */
+      deaf = true;
     }
   };
 
@@ -214,8 +225,15 @@ export function createHolds(target: ApiTarget) {
         extras: selection.extras,
         ...rest,
       });
-    if (doubt) {
-      const [stays, seats] = JSON.parse(doubt.key) as [unknown, unknown];
+    /* A doubt whose key does not read (a slot edited by hand) names nothing to ask about. */
+    let asked: [unknown, unknown] | null = null;
+    try {
+      asked = doubt ? (JSON.parse(doubt.key) as [unknown, unknown]) : null;
+    } catch {
+      doubt = null;
+    }
+    if (doubt && asked) {
+      const [stays, seats] = asked;
       try {
         const made = await send(doubt.id, stays, seats);
         /* It had booked: the hold taken since runs out on its own. */

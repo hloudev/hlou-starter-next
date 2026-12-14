@@ -45,7 +45,7 @@ export const scopeSchema = z.object({
   currency: z.string().length(3).optional(),
   persist: z.enum(['none', 'session']).default('session'),
   /**
-   * Book with Hlou Journeys (decision 396): set by the agent or the site
+   * Book with Hlou Journeys: set by the agent or the site
    * spec, never typed in the inspector.
    */
   book: scopeBookSchema.meta({ hl: 'internal' } satisfies BoundMeta).optional(),

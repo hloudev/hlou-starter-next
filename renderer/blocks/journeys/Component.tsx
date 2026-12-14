@@ -176,7 +176,7 @@ export function TestRibbon({ text }: { text: string }): ReactElement {
 }
 
 /**
- * A booking scope's book island (decision 396), or `null` in the canvas and
+ * A booking scope's book island, or `null` in the canvas and
  * on a draft (no endpoint): the Journeys island as `kind: 'book'`, which
  * draws nothing — the scope's own blocks stay the wizard — and loads the
  * Journeys chunk lazily, apart from the scope runtime.

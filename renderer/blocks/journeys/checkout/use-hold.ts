@@ -39,6 +39,20 @@ export function goneOf(details: Record<string, unknown> | null): Phase {
   };
 }
 
+/**
+ * A refusal that is about an outing's seats and leaves something standing: a hold
+ * was there before, or the selection has nights of its own. Also on a page just
+ * opened: an outing kept from a visit before, sold out since, must not cost the
+ * guest their nights. An outing booked alone is simply gone.
+ */
+export function seatGone(
+  details: Record<string, unknown> | null,
+  hadHold: boolean,
+  next: Pick<Selection, 'stays'>
+): boolean {
+  return Boolean(details?.departureId) && (hadHold || next.stays.length > 0);
+}
+
 /* -------------------------------------------------------------------------- */
 /*                                    HOOK                                    */
 /* -------------------------------------------------------------------------- */
@@ -84,7 +98,7 @@ export function useHold(
             setPhase({ kind: 'expired' });
           } else if (code !== BOOKING_ERRORS.unavailable) {
             setPhase({ kind: 'failed' });
-          } else if (before && details?.departureId) {
+          } else if (seatGone(details, Boolean(before), next)) {
             onSeatGone();
           } else {
             setPhase(goneOf(details));

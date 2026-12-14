@@ -68,7 +68,7 @@ export const scopeFieldSchema = z.discriminatedUnion('type', [
     options: z.union([
       z.array(z.object({ value: z.string(), label: boundSchema(z.string()) })),
       z.object({
-        /* A collection, or the site's Journeys offer (`{ $journeys }`, decision 396). */
+        /* A collection, or the site's Journeys offer (`{ $journeys }`). */
         source: listSourceSchema,
         titleField: z.string(),
         priceField: z.string().optional(),
@@ -152,7 +152,7 @@ const bookPathSchema = z.string().regex(/^[a-z][a-zA-Z0-9]{0,31}(\.[A-Za-z0-9_-]
 export const BOOK_CHILD_AGE = 8;
 
 /**
- * A scope that books with Hlou Journeys (decision 396): which of its paths
+ * A scope that books with Hlou Journeys: which of its paths
  * hold the stay, the dates, the party, the extras and the way to pay. The
  * book island (lazy, in the Journeys chunk) quotes the selection live
  * (`$state: 'quote.*'`) and, on the scope's `submit`, holds and checks out
@@ -356,7 +356,7 @@ function recordsOf(source: unknown): ResolvedRecord[] {
 /**
  * A Journeys record's kind, price basis and spec key, when it has them: `kind`
  * from the record (`{ $journeys: 'offer' }`) or its source, `basis` from the
- * price field's value or `priceFrom` (decision 397's fields), `key` from the
+ * price field's value or `priceFrom` (the offer's fields), `key` from the
  * record (`resolveJourneysSource` writes it).
  */
 function journeysTraits(

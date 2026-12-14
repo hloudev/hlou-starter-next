@@ -4,7 +4,7 @@
 
 /*
  * The hand-off between a booking scope's form island and its book island
- * (decision 396). Both load on their own (the book island lazily, in the
+ *. Both load on their own (the book island lazily, in the
  * Journeys chunk), so they meet here, on `globalThis` like the scope
  * registry: the book island registers its booker by scope id, the form waits
  * for it. No React, no zod, no Journeys code: the form island imports it.

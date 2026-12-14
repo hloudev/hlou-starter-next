@@ -51,7 +51,7 @@ const MONEY_LOCALES: Readonly<Record<string, string>> = {
  * An amount in minor units as the JD design writes it: the code after the
  * figure (« 240 TND »), a whole amount without its zeros, a fractional one
  * with all its digits (« 418,500 TND »); Arabic says « د.ت » for the dinar
- * and keeps Latin digits. A copy of `formatMoney` (`@hlou/contracts/payments`,
+ * and keeps Latin digits. A copy of Hlou's own `formatMoney` (in a package
  * which a site cannot import): `journeys-money-parity.test.ts` holds the two
  * together, so the site, the mails and the owner's screen write one amount.
  */

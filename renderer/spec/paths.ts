@@ -27,13 +27,13 @@ export const SITE_SPEC_SITE_PATH = `${SITE_SPEC_ROOT}/site.json`;
 export const SITE_SPEC_PAGES_DIR = `${SITE_SPEC_ROOT}/pages`;
 export const SITE_SPEC_CONTENT_DIR = `${SITE_SPEC_ROOT}/content`;
 export const SITE_SPEC_COLLECTIONS_DIR = `${SITE_SPEC_ROOT}/collections`;
-/** A vertical's own data (decision 395): `verticals/<key>.json`, one file per vertical. */
+/** A vertical's own data: `verticals/<key>.json`, one file per vertical. */
 export const SITE_SPEC_VERTICALS_DIR = `${SITE_SPEC_ROOT}/verticals`;
 
 /**
- * The verticals a spec may carry a file for (decision 395): the renderer's own list
- * (`verticals.ts`), a literal copy of `VERTICALS` in `@hlou/contracts/verticals`,
- * since the renderer imports no `@hlou/*`; a contracts test keeps the two equal.
+ * The verticals a spec may carry a file for: the renderer's own list
+ * (`verticals.ts`), a literal copy of Hlou's `VERTICALS` list,
+ * since the renderer imports no Hlou package; a test on Hlou's side keeps the two equal.
  */
 export const SITE_SPEC_VERTICALS = RENDERER_VERTICAL_KEYS;
 export type SiteSpecVerticalKey = (typeof SITE_SPEC_VERTICALS)[number];

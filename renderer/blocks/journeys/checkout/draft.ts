@@ -217,6 +217,32 @@ function announce(): void {
 /* -------------------------------------------------------------------------- */
 
 /**
+ * Drops every other draft of this origin that is no longer worth keeping (a preview
+ * build's slot nobody opens again, a site left for good): a guest's details never stay
+ * past the draft's life only because its page was not visited again.
+ */
+function sweepDrafts(storage: NonNullable<ReturnType<typeof siteStorage>>, own: string, now: Date) {
+  try {
+    const all = storage as Storage;
+    const dead: string[] = [];
+    for (let index = 0; index < all.length; index += 1) {
+      const key = all.key(index);
+      if (!key?.startsWith('hl-jr-draft:') || key === own) continue;
+      let draft: Draft | null = null;
+      try {
+        draft = draftOf(JSON.parse(all.getItem(key) ?? ''));
+      } catch {
+        /* Not JSON: dropped below. */
+      }
+      if (!draft || !draftAlive(draft, now)) dead.push(key);
+    }
+    dead.forEach((key) => all.removeItem(key));
+  } catch {
+    /* Blocked storage holds nothing to sweep. */
+  }
+}
+
+/**
  * The guest's unfinished booking on the site `target` names, or `null`. One
  * too old, past its first day or not a draft is dropped as it is read.
  */
@@ -224,6 +250,7 @@ export function readDraft(target: ApiTarget, now = new Date()): Draft | null {
   const storage = siteStorage();
   if (!storage) return null;
   const slot = siteSlot('draft', target);
+  sweepDrafts(storage, slot, now);
   try {
     const raw = storage.getItem(slot);
     if (raw === null) return null;

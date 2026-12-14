@@ -185,7 +185,7 @@ function validateScope(store: ScopeStore): boolean {
  *   estimate: true }`, dropped above 16 KB, never stored);
  * - on success calls `store.submitted()`: the scope resets and its storage clears.
  *
- * **A form inside a booking scope** (`def.book`, decision 396) posts nothing to
+ * **A form inside a booking scope** (`def.book`) posts nothing to
  * the forms API: once every step is valid it hands its typed values to the
  * scope's book island (`bookerOf`), which holds, checks out and leaves for the
  * payment or confirmation page. The form stays busy meanwhile; a failure

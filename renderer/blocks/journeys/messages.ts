@@ -107,7 +107,7 @@ export type JourneysMessages = {
   /** The guest's nationality: the tourist tax reads it. */
   nationality: string;
   nationalityHint: string;
-  /** The guests' dietary needs: asked when a board extra is in the booking (decision 397). */
+  /** The guests' dietary needs: asked when a board extra is in the booking. */
   dietary: string;
   dietaryHint: string;
   agree: string;
@@ -183,7 +183,7 @@ export type JourneysMessages = {
     checking: string;
     notFound: string;
     paidLabel: string;
-    /** The bank details a transfer goes to (`booking.transfer`, decision 397). */
+    /** The bank details a transfer goes to (`booking.transfer`). */
     bank: {
       title: string;
       holder: string;

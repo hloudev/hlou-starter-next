@@ -15,7 +15,7 @@ import { startBooking } from '../book';
 /* -------------------------------------------------------------------------- */
 
 /**
- * A booking scope's book island (decision 396): draws nothing — the scope's
+ * A booking scope's book island: draws nothing — the scope's
  * own blocks are the wizard. Once hydrated it quotes the scope's selection
  * live into `$state: 'quote.*'` and takes the scope form's bookings
  * (`startBooking`). Without an endpoint (the canvas, a draft) it does nothing.

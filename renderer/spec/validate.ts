@@ -104,7 +104,7 @@ export const SITE_SPEC_ERROR_CODES = [
   'records_not_allowed',
   /** A record value, `$record` or form mapping naming a field the collection lacks. */
   'field_unknown',
-  /** `verticals/<key>.json` naming no vertical Hlou ships (decision 395). */
+  /** `verticals/<key>.json` naming no vertical Hlou ships. */
   'vertical_unknown',
 ] as const;
 export type SiteSpecErrorCode = (typeof SITE_SPEC_ERROR_CODES)[number];
@@ -126,7 +126,7 @@ export interface SiteSpec {
   content: Record<string, SiteSpecContent>;
   collections: Record<string, SiteSpecCollection>;
   /**
-   * Each vertical's file by key (decision 395), envelope and body: the body is
+   * Each vertical's file by key, envelope and body: the body is
    * the vertical's to validate (`siteSpecVerticalBody`).
    */
   verticals: Record<string, SiteSpecVertical>;
@@ -558,7 +558,7 @@ function checkBlockProps(
 }
 
 /**
- * A booking scope's `book` (decision 396): each path it names is one of the
+ * A booking scope's `book`: each path it names is one of the
  * scope's fields or derived keys. A malformed `book` is `checkBlockProps`'s.
  */
 function checkScopeBook(ctx: Context, file: string, path: Path, props: Record<string, unknown>) {

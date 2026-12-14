@@ -121,7 +121,7 @@ export interface BlockDefinition<S extends z.ZodObject = z.ZodObject, P = z.infe
   /**
    * What the block is for, in an agent's terms (English, as the design agent's tools
    * are). Set by a vertical's blocks, which describe themselves; the renderer's own
-   * are described by the agent's table (`@hlou/feature-design`).
+   * are described by the agent's own table.
    */
   purpose?: string;
   /** Stored props — what the composition contains before resolution. */

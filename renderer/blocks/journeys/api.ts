@@ -14,7 +14,7 @@ export type BookingState = 'open' | 'not_open' | 'closed';
 export type BookingMode = 'instant' | 'request';
 export type PaymentMethod = 'online' | 'at_property' | 'bank_transfer';
 
-/** « à partir de »: `basis` says what it counts, a unit's night or a person's (decision 397). */
+/** « à partir de »: `basis` says what it counts, a unit's night or a person's. */
 export type PriceFrom = { amountMinor: number; basis: 'unit' | 'person' };
 
 export type OfferUnitType = {
@@ -23,7 +23,7 @@ export type OfferUnitType = {
   name: string;
   summary: string | null;
   description: string | null;
-  /** « Coup de cœur »; `null` or absent: none (decision 397). */
+  /** « Coup de cœur »; `null` or absent: none. */
   badge?: string | null;
   amenities: string[];
   bookingMode: BookingMode;
@@ -40,7 +40,7 @@ export type OfferExperience = {
   name: string;
   summary: string | null;
   description: string | null;
-  /** A short label; `null` or absent: none (decision 397). */
+  /** A short label; `null` or absent: none. */
   badge?: string | null;
   durationMin: number;
   capacity: number;
@@ -61,9 +61,9 @@ export type OfferExtra = {
   pricingUnit: 'stay' | 'night' | 'person' | 'person_night' | 'vehicle';
   priceMinor: number;
   maxQty: number | null;
-  /** Its photo, a media id of the site's library (decision 397). */
+  /** Its photo, a media id of the site's library. */
   mediaIds?: string[];
-  /** A Phosphor icon name, or `null` (decision 397). */
+  /** A Phosphor icon name, or `null`. */
   icon?: string | null;
 };
 
@@ -157,7 +157,7 @@ export type Booking = {
   depositDueMinor: number;
   expiresAt: string | null;
   canPay: boolean;
-  /** Where to send a bank transfer, when the booking is paid that way (decision 397). */
+  /** Where to send a bank transfer, when the booking is paid that way. */
   transfer?: BookingTransfer | null;
   guest: { firstName: string | null; lastName: string | null };
   items: Array<{
@@ -168,7 +168,7 @@ export type Booking = {
   }>;
 };
 
-/** The property's bank details and what to transfer (`booking.transfer`, decision 397). */
+/** The property's bank details and what to transfer (`booking.transfer`). */
 export type BookingTransfer = {
   holder: string;
   bank: string;

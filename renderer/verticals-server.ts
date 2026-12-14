@@ -37,7 +37,7 @@ import { compileJourneysSpec } from './spec/verticals-journeys';
  *
  * Its island's client component is not here: a server module imports client code
  * through `render/island.tsx` alone (`client-boundary.test.ts`), and the kernel loads
- * each island as its own chunk (`apps/builder/kernel/islands.tsx`).
+ * each island as its own chunk (its `islands.tsx`).
  *
  * A new vertical adds its key to `verticals.ts` and its entry here; the mapped type
  * below refuses a registry that misses one, or a block its descriptor does not list.
@@ -65,7 +65,7 @@ export interface RendererVerticalServer<K extends RendererVerticalKey = Renderer
   blocks: { readonly [B in VerticalBlockKey<K>]: BlockDefinition };
   /**
    * `hlou/site/verticals/<key>.json`'s body → the vertical's part of the snapshot
-   * (decision 395), or null when the body paints nothing.
+   *, or null when the body paints nothing.
    */
   compileSpec(
     body: unknown,

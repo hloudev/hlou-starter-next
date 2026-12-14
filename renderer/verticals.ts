@@ -8,7 +8,7 @@
  * the binding resolver, the scope's schema and the endpoint helpers read it, so none
  * of them names a vertical.
  *
- * The renderer imports no `@hlou/*` and is vendored into the starter, so its
+ * The renderer imports no Hlou package and is vendored into the starter, so its
  * registration is this file, inside the renderer. No import here, on purpose: a
  * browser island may read it (`contracts/guards.ts` does) without taking zod, React or
  * a block with it. The code a vertical brings is listed beside it:
@@ -25,7 +25,7 @@
 
 /**
  * The verticals a site may run, as the renderer spells them. A literal copy of
- * `VERTICALS` in `@hlou/contracts/verticals`; a contracts test keeps the two equal
+ * Hlou's `VERTICALS` list; a test on Hlou's side keeps the two equal
  * (through `SITE_SPEC_VERTICALS`, which is this list).
  */
 export const RENDERER_VERTICAL_KEYS = ['journeys'] as const;
@@ -64,7 +64,7 @@ export const RENDERER_VERTICALS = {
   journeys: {
     key: 'journeys',
     bindingAlias: '$journeys',
-    /* `offer` (decision 397): the stays then the activities, each with its `kind`. */
+    /* `offer`: the stays then the activities, each with its `kind`. */
     bindingSources: ['unitTypes', 'experiences', 'extras', 'property', 'offer'],
     sourceKinds: { unitTypes: 'stay', experiences: 'activity' },
     publicSegment: '/public/journeys/',

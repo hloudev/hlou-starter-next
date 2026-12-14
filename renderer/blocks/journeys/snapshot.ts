@@ -56,7 +56,7 @@ export type JourneysSnapshotUnitType = {
   name: JourneysText;
   summary: JourneysText;
   description: JourneysText;
-  /** « Coup de cœur » per locale; absent before decision 397. */
+  /** « Coup de cœur » per locale; may be absent. */
   badge?: JourneysText;
   amenities: Record<string, string[]>;
   bookingMode: 'instant' | 'request';
@@ -73,7 +73,7 @@ export type JourneysSnapshotExperience = {
   name: JourneysText;
   summary: JourneysText;
   description: JourneysText;
-  /** A short label per locale; absent before decision 397. */
+  /** A short label per locale; may be absent. */
   badge?: JourneysText;
   durationMin: number;
   capacity: number;
@@ -95,9 +95,9 @@ export type JourneysSnapshotExtra = {
   pricingUnit: OfferExtra['pricingUnit'];
   priceMinor: number;
   maxQty: number | null;
-  /** Its photo (one at most); absent before decision 397. */
+  /** Its photo (one at most); may be absent. */
   mediaIds?: string[];
-  /** A Phosphor icon name; absent before decision 397. */
+  /** A Phosphor icon name; may be absent. */
   icon?: string | null;
 };
 
@@ -127,7 +127,7 @@ const hasId = (value: unknown): boolean => isRecord(value) && typeof value.id ==
 
 /**
  * A record's spec key from its name, as the site spec's export writes them
- * (`specKeyOf` in `@hlou/vertical-journeys/contracts/spec`, copied: the
+ * (a copy of Hlou Journeys' `specKeyOf`: the
  * renderer imports no Hlou package): accents dropped, lower case, words joined
  * by `-`; `fallback` when nothing is left (a name in Arabic script only).
  */
@@ -287,8 +287,8 @@ const SOURCE_FIELDS: Record<JourneysSource, FieldDoc[]> = {
 
 /**
  * « à partir de » as a money value a list block formats, or `null`. `basis` says
- * what it counts (`unit`: a night of the unit, `person`: a night or a seat per person,
- * decision 397); a money reader ignores it.
+ * what it counts (`unit`: a night of the unit, `person`: a night or a seat per
+ * person); a money reader ignores it.
  */
 function moneyFrom(priceFrom: PriceFrom | null, currency: string) {
   return priceFrom
@@ -334,7 +334,7 @@ function experienceData(
  * resolved against the site's media, « à partir de » as money — so a list
  * block draws it as it draws records. A record's `slug` is the entry's id
  * (`hrefTemplate: '/sejour?unit={slug}'`). `property` is a collection of one.
- * `offer` (decision 397) is the stays then the activities, each in its position
+ * `offer` is the stays then the activities, each in its position
  * order, every record with `kind: 'stay' | 'activity'` and the fields both share.
  * Every stay, activity and extra also carries `key`, its spec key (`keysOf`):
  * what a link can name instead of an id that changes per import (`?stay=dune`).
