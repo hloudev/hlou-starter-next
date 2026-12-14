@@ -20,6 +20,7 @@ import { SITE_MEDIA_METADATA_KEY, SITE_VERTICALS_METADATA_KEY } from '../types';
 
 import { verticalData } from '../../contracts/guards';
 import { Island } from '../../render/island';
+import { prefixHref } from '../../resolve/href';
 import { stateMessages } from '../../site/messages';
 import { BOOK_CHILD_AGE } from '../../state/schema';
 import { firstDayOfWeek } from '../../widgets/calendar/locale';
@@ -259,7 +260,8 @@ export function JourneysShell({
     experience: props.experienceHref ?? '',
     checkout: props.checkoutHref ?? '',
     confirmation: props.confirmationHref ?? '',
-    cleared: props.clearedHref ?? '',
+    /* A block stored before `clearedHref` existed goes back to the site's home, under its base path. */
+    cleared: props.clearedHref || prefixHref('/', context.basePath ?? ''),
   };
   const icons: JourneysIslandProps['icons'] = {};
   for (const name of ICONS[kind]) icons[name] = iconPaths(name);
