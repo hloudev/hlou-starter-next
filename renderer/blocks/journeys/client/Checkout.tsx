@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ReactElement } from 'react';
-import type { Departure, Quote, Term } from '../api';
+import type { Departure, Quote, Selection, Term } from '../api';
+import type { DraftWhat } from '../checkout/draft';
 import type { Added, Guest, Offered, PayChoice } from '../checkout/logic';
 import type { View } from './shared';
 import { ConfirmationView } from './Confirmation';
@@ -26,10 +27,11 @@ import {
 } from './shared';
 
 import { BOOKING_ERRORS, BOOKING_PARAM, BookingApiError, getBooking } from '../api';
+import { clearDraft, EMPTY_GUEST, readDraft, saveDraft } from '../checkout/draft';
 import { ExperienceStep } from '../checkout/ExperienceStep';
 import { ExtrasStep } from '../checkout/ExtrasStep';
 import { GuestForm } from '../checkout/GuestForm';
-import { errorCode } from '../checkout/hold';
+import { errorCode, holdKey } from '../checkout/hold';
 import {
   chargedNow,
   countryChoices,
@@ -69,8 +71,39 @@ const HOLD_WARNING_MINUTES = 3;
 /** A stepper's clicks settle before the hold is taken again. */
 const REHOLD_DELAY_MS = 350;
 const TICK_MS = 15_000;
+/** Typing settles before the booking is kept on the device (`draft.ts`). */
+const DRAFT_DELAY_MS = 400;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WALL_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/* -------------------------------------------------------------------------- */
+/*                                   HELPERS                                  */
+/* -------------------------------------------------------------------------- */
+
+/** What a selection is about, for the draft the resume block reads; `null` without a day. */
+function draftWhat(base: Selection, query: URLSearchParams): DraftWhat | null {
+  const stay = base.stays[0];
+  if (stay) {
+    return {
+      unitTypeId: stay.unitTypeId,
+      from: stay.checkIn,
+      to: stay.checkOut,
+      adults: stay.adults,
+      children: stay.childAges.length,
+    };
+  }
+  const seat = base.seats[0];
+  const day = query.get('date') ?? '';
+  if (!seat || !DAY.test(day)) return null;
+  const experienceId = query.get('experience') ?? '';
+  return {
+    ...(experienceId ? { experienceId } : {}),
+    from: day,
+    adults: seat.adults,
+    children: seat.childAges.length,
+  };
+}
 
 /* -------------------------------------------------------------------------- */
 /*                                  COMPONENT                                 */
@@ -104,16 +137,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const [offered, setOffered] = useState<Offered[] | null>(null);
   const [extras, setExtras] = useState<Record<string, number>>({});
   const [changed, setChanged] = useState(false);
-  const [guest, setGuest] = useState<Guest>({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    arrivalTime: '',
-    message: '',
-    nationality: '',
-    dietary: '',
-  });
+  const [guest, setGuest] = useState<Guest>(EMPTY_GUEST);
   const [agree, setAgree] = useState(false);
   const [choice, setChoice] = useState<PayChoice | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -123,6 +147,13 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const [seatGone, setSeatGone] = useState('');
   const addedName = useRef('');
   const [clockNow, setClockNow] = useState(() => Date.now());
+  /* The booking kept on the device has been read back (`draft.ts`): until then the
+     page neither holds nor keeps anything, so it starts from what the guest left. */
+  const [restored, setRestored] = useState(false);
+  /* Booked or cleared: nothing is kept any more, whatever a timer still has to say. */
+  const finished = useRef(false);
+  /* « Tout effacer » asked: the line asks again before it clears. */
+  const [asking, setAsking] = useState(false);
 
   const unit = offer?.unitTypes.find((entry) => entry.id === selection?.stays[0]?.unitTypeId);
   const experienceId = query?.get('experience') ?? '';
@@ -148,15 +179,69 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   }, []);
   const { holds, phase, setPhase, hold, queue } = useHold(target, onSeatGone);
 
+  /* What the guest left on this device: their details always (the same person),
+     the extras, the outing and the way to pay only for the same nights or seats.
+     A booking page opened with no choice goes back to the one left. */
+  const baseKey = base ? holdKey(base) : '';
   useEffect(() => {
-    if (offer?.bookings !== 'open' || !selectionKey) return;
+    if (restored || !target || !offer || queryText === null) return;
+    const draft = readDraft(target);
+    if (draft?.kind === 'checkout') {
+      const here = `${window.location.pathname}${window.location.search}`;
+      if (!baseKey && draft.href !== here) {
+        window.location.replace(draft.href);
+        return;
+      }
+      /* The device's storage exists only once mounted: the server's HTML had none to read. */
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setGuest({ ...EMPTY_GUEST, ...draft.guest });
+      if (draft.key === baseKey) {
+        setExtras(draft.extras);
+        setChoice(draft.choice);
+        if (draft.added) {
+          addedName.current =
+            offer.experiences.find((entry) => entry.id === draft.added?.experienceId)?.name ?? '';
+          setAdded(draft.added);
+        }
+      }
+    }
+    setRestored(true);
+  }, [restored, target, offer, queryText, baseKey]);
+
+  /* Kept on the device as it changes, so a reload or a closed tab loses nothing. */
+  const what = useMemo(
+    () => (base && queryText !== null ? draftWhat(base, new URLSearchParams(queryText)) : null),
+    [base, queryText]
+  );
+  useEffect(() => {
+    if (!restored || !target || !what || finished.current) return;
+    const timer = window.setTimeout(() => {
+      if (finished.current) return;
+      saveDraft(target, {
+        v: 1,
+        kind: 'checkout',
+        savedAt: '',
+        href: `${window.location.pathname}${window.location.search}`,
+        key: baseKey,
+        what,
+        extras,
+        added,
+        guest,
+        choice,
+      });
+    }, DRAFT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [restored, target, what, baseKey, extras, added, guest, choice]);
+
+  useEffect(() => {
+    if (!restored || offer?.bookings !== 'open' || !selectionKey) return;
     const next = selection;
     if (!next) return;
     /* The page's first hold at once (one kept from before a reload too); a change to
        the hold it shows once the steppers settle. */
     const timer = window.setTimeout(() => hold(next), phase.kind === 'ready' ? REHOLD_DELAY_MS : 0);
     return () => window.clearTimeout(timer);
-  }, [offer?.bookings, selectionKey, hold]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [restored, offer?.bookings, selectionKey, hold]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* The experiences leaving during the stay, with seats left. */
   const stayRange = base?.stays[0] ? `${base.stays[0].checkIn}|${base.stays[0].checkOut}` : '';
@@ -218,6 +303,7 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   if (failed) return <Problem view={view} text={m.error} />;
   if (!offer || !query) return <Pending rows={4} />;
   if (offer.bookings !== 'open') return <StateCard view={view} offer={offer} />;
+  if (!restored) return <Pending rows={4} />;
   if (!selection || (!unit && !experience)) return <Problem view={view} text={m.nothingChosen} />;
 
   const money = moneyOf(view, offer.property.currency);
@@ -375,6 +461,14 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
           quotedTotalMinor: quote.totalMinor,
         }
       );
+      /* Booked: the device keeps only the way back to a payment not yet made. */
+      finished.current = true;
+      const paying = hrefWith(view.hrefs.confirmation, { [BOOKING_PARAM]: answer.token });
+      if (answer.payment.link && what) {
+        saveDraft(target, { v: 1, kind: 'payment', savedAt: '', href: paying, what });
+      } else {
+        clearDraft(target, { withHold: false });
+      }
       if (answer.payment.link) {
         setPhase({ kind: 'handoff', link: answer.payment.link, amountMinor: now });
         window.location.assign(answer.payment.link);
@@ -446,6 +540,33 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
       <div className="hl-jr-checkout__main">
         <h1 className="hl-jr-h1">{m.checkoutTitle}</h1>
         {holdLine}
+        {view.showClear === false ? null : (
+          <p className="hl-jr-clear" aria-live="polite">
+            {asking ? (
+              <>
+                <span>{m.clearAsk}</span>
+                <button
+                  type="button"
+                  className="hl-jr-link"
+                  onClick={() => {
+                    finished.current = true;
+                    clearDraft(target);
+                    window.location.assign(view.hrefs.cleared || '/');
+                  }}
+                >
+                  {m.clearYes}
+                </button>
+                <button type="button" className="hl-jr-link" onClick={() => setAsking(false)}>
+                  {m.clearNo}
+                </button>
+              </>
+            ) : (
+              <button type="button" className="hl-jr-link" onClick={() => setAsking(true)}>
+                {m.clearAll}
+              </button>
+            )}
+          </p>
+        )}
         {phase.kind === 'expired' ? (
           <Problem view={view} text={`${m.expiredTitle} ${m.expiredLead}`}>
             <button
@@ -488,7 +609,16 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
                     : ''}
               </p>
             </div>
-            <button type="button" className="hl-jr-link" onClick={() => window.history.back()}>
+            <button
+              type="button"
+              className="hl-jr-link"
+              onClick={() =>
+                /* A tab opened on the kept booking has nothing to go back to. */
+                window.history.length > 1
+                  ? window.history.back()
+                  : window.location.assign(view.hrefs.cleared || '/')
+              }
+            >
               {m.edit}
             </button>
           </div>

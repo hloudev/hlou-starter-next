@@ -12,6 +12,7 @@ import {
   availabilityCalendarBlock,
   bookingCheckoutBlock,
   bookingConfirmationBlock,
+  bookingResumeBlock,
   bookingSearchBlock,
   directionsBlock,
   experienceDetailBlock,
@@ -101,6 +102,7 @@ export const RENDERER_VERTICAL_SERVER: {
       bookingCheckout: bookingCheckoutBlock,
       bookingConfirmation: bookingConfirmationBlock,
       directions: directionsBlock,
+      bookingResume: bookingResumeBlock,
     },
     compileSpec: compileJourneysSpec,
     /* The descriptor's sources are the snapshot reader's: `verticalBindingOf` let

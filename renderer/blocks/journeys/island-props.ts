@@ -12,7 +12,7 @@ import type { JourneysMessages } from './messages';
 /* -------------------------------------------------------------------------- */
 
 /**
- * The ten Journeys blocks, as the one island tells them apart, and `book`:
+ * The eleven Journeys blocks, as the one island tells them apart, and `book`:
  * a booking scope's book island (decision 396), which draws nothing.
  */
 export type JourneysKind =
@@ -26,7 +26,8 @@ export type JourneysKind =
   | 'priceFrom'
   | 'checkout'
   | 'confirmation'
-  | 'directions';
+  | 'directions'
+  | 'resume';
 
 /** The icons a Journeys block draws, as path data the server picked (the island ships none). */
 export type JourneysIconName =
@@ -58,6 +59,8 @@ export type JourneysHrefs = {
   experience: string;
   checkout: string;
   confirmation: string;
+  /** Where « Tout effacer » leads (the checkout): the site's home unless said. */
+  cleared: string;
 };
 
 /**
@@ -112,8 +115,10 @@ export type JourneysIslandProps = {
   calendar: DateFieldLabels & CalendarLabels;
   icons: Partial<Record<JourneysIconName, string[]>>;
   hrefs: JourneysHrefs;
-  /** The block's own choices. */
-  look?: 'hero' | 'compact';
+  /** The block's own choices: the search's look, or the resume block's. */
+  look?: 'hero' | 'compact' | 'strip' | 'card';
+  /** The checkout's « Tout effacer » line; shown unless `false`. */
+  showClear?: boolean;
   unitTypeId?: string;
   experienceId?: string;
   showExperiences?: boolean;

@@ -150,6 +150,20 @@ export type JourneysMessages = {
   goneTitle: string;
   goneLead: string;
   goneTry: string;
+  /** The checkout's « Tout effacer » line, and the question it asks first. */
+  clearAll: string;
+  clearAsk: string;
+  clearYes: string;
+  clearNo: string;
+  /** `bookingResume`: the booking left on this device (`checkout/draft.ts`). */
+  resume_: {
+    title: string;
+    cta: string;
+    clear: string;
+    payTitle: string;
+    payLead: string;
+    payCta: string;
+  };
   done_: {
     paid: string;
     paidLead: string;
@@ -309,6 +323,18 @@ const FR: JourneysMessages = {
   goneLead:
     'Quelqu’un a réservé la dernière place pendant que vous choisissiez. Rien n’a été débité.',
   goneTry: 'Ces dates sont libres :',
+  clearAll: 'Tout effacer',
+  clearAsk: 'Effacer vos choix et vos coordonnées de cet appareil ?',
+  clearYes: 'Oui, effacer',
+  clearNo: 'Non',
+  resume_: {
+    title: 'Réservation en cours',
+    cta: 'Reprendre',
+    clear: 'Effacer',
+    payTitle: 'Paiement en attente',
+    payLead: 'Votre réservation attend son paiement.',
+    payCta: 'Finaliser le paiement',
+  },
   done_: {
     paid: 'C’est réservé, {name}.',
     paidLead: '{amount} payés. Le bon de séjour est dans votre boîte mail.',
@@ -467,6 +493,18 @@ const EN: JourneysMessages = {
   goneTitle: 'Those dates were just taken.',
   goneLead: 'Someone booked the last place while you were choosing. Nothing was charged.',
   goneTry: 'These dates are free:',
+  clearAll: 'Clear everything',
+  clearAsk: 'Clear your choices and details from this device?',
+  clearYes: 'Yes, clear',
+  clearNo: 'No',
+  resume_: {
+    title: 'Booking in progress',
+    cta: 'Pick up where you left off',
+    clear: 'Clear',
+    payTitle: 'Payment pending',
+    payLead: 'Your booking is waiting for its payment.',
+    payCta: 'Complete payment',
+  },
   done_: {
     paid: 'You’re booked, {name}.',
     paidLead: '{amount} paid. Your voucher is in your inbox.',
@@ -655,6 +693,18 @@ const AR: JourneysMessages = {
   goneTitle: 'حُجزت هذه التواريخ للتو.',
   goneLead: 'حجز أحدهم آخر مكان بينما كنت تختار. لم يُخصم شيء.',
   goneTry: 'هذه التواريخ متاحة:',
+  clearAll: 'مسح الكل',
+  clearAsk: 'مسح اختياراتك وبياناتك من هذا الجهاز؟',
+  clearYes: 'نعم، امسح',
+  clearNo: 'لا',
+  resume_: {
+    title: 'حجز قيد الإنجاز',
+    cta: 'متابعة الحجز',
+    clear: 'مسح',
+    payTitle: 'الدفع معلّق',
+    payLead: 'حجزك في انتظار الدفع.',
+    payCta: 'إتمام الدفع',
+  },
   done_: {
     paid: 'تم الحجز يا {name}.',
     paidLead: 'دُفع {amount}. قسيمة الإقامة في بريدك.',

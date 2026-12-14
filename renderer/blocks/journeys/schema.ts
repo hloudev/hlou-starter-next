@@ -11,7 +11,7 @@ import { styleProps } from '../style-props';
 /* -------------------------------------------------------------------------- */
 
 /*
- * The ten Hlou Journeys blocks (the « Réservation » shelf). Their
+ * The eleven Hlou Journeys blocks (the « Réservation » shelf). Their
  * content is the site's offer, read from the booking API at runtime, so the
  * props only say how a block looks and where each step leads. A `…Href` is a
  * site path (base path added at resolve time); empty means « this page ». An
@@ -73,6 +73,10 @@ export const priceFromSchema = z.object({
 export const bookingCheckoutSchema = z.object({
   /** The page holding `bookingConfirmation`; the payment returns there. */
   confirmationHref: href,
+  /** « Tout effacer »: the guest drops the booking kept on their device. */
+  showClear: z.boolean().default(true),
+  /** Where « Tout effacer » leads; the site's home when empty. */
+  clearedHref: href.default('/'),
   ...styleProps([]),
 });
 
@@ -81,6 +85,12 @@ export const bookingConfirmationSchema = z.object({
 });
 
 export const directionsSchema = z.object({
+  ...styleProps([]),
+});
+
+export const bookingResumeSchema = z.object({
+  /** A strip across the page, or a card with the photo. */
+  look: z.enum(['strip', 'card']),
   ...styleProps([]),
 });
 
@@ -94,3 +104,4 @@ export type PriceFromProps = z.infer<typeof priceFromSchema>;
 export type BookingCheckoutProps = z.infer<typeof bookingCheckoutSchema>;
 export type BookingConfirmationProps = z.infer<typeof bookingConfirmationSchema>;
 export type DirectionsProps = z.infer<typeof directionsSchema>;
+export type BookingResumeProps = z.infer<typeof bookingResumeSchema>;

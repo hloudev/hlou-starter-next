@@ -67,6 +67,7 @@ const ICONS: Record<JourneysKind, JourneysIconName[]> = {
     'warning-circle',
   ],
   directions: ['map-pin', 'compass', 'phone', 'whatsapp-logo', 'warning-circle'],
+  resume: ['arrow-right', 'lock', 'calendar'],
 };
 
 /** The blocks that open with the preview ribbon on a preview build (JD 13L). */
@@ -80,6 +81,7 @@ const FIRST_PAINT: ReadonlySet<JourneysKind> = new Set([
   'experienceDetail',
   'priceFrom',
   'directions',
+  'resume',
 ]);
 
 /** The blocks that draw the offer's photos. */
@@ -89,6 +91,7 @@ const PHOTOS: ReadonlySet<JourneysKind> = new Set([
   'experienceList',
   'experienceDetail',
   'checkout',
+  'resume',
 ]);
 
 /* -------------------------------------------------------------------------- */
@@ -100,12 +103,14 @@ type ShellProps = {
   puck?: unknown;
   style?: unknown;
   elements?: unknown;
-  look?: 'hero' | 'compact';
+  look?: 'hero' | 'compact' | 'strip' | 'card';
   resultsHref?: string;
   detailHref?: string;
   experienceHref?: string;
   checkoutHref?: string;
   confirmationHref?: string;
+  clearedHref?: string;
+  showClear?: boolean;
   unitTypeId?: string;
   experienceId?: string;
   showSearch?: boolean;
@@ -215,7 +220,14 @@ export function BookIsland({
     messages: journeysMessages(context.locale),
     calendar: { ...state.date, close: state.close, nights: state.nights },
     icons: {},
-    hrefs: { results: '', detail: '', experience: '', checkout: '', confirmation: '' },
+    hrefs: {
+      results: '',
+      detail: '',
+      experience: '',
+      checkout: '',
+      confirmation: '',
+      cleared: '',
+    },
     book: config,
   };
   return <Island name="journeys" markers={context.islands} props={island} />;
@@ -247,6 +259,7 @@ export function JourneysShell({
     experience: props.experienceHref ?? '',
     checkout: props.checkoutHref ?? '',
     confirmation: props.confirmationHref ?? '',
+    cleared: props.clearedHref ?? '',
   };
   const icons: JourneysIslandProps['icons'] = {};
   for (const name of ICONS[kind]) icons[name] = iconPaths(name);
@@ -267,6 +280,7 @@ export function JourneysShell({
     ...(props.unitTypeId ? { unitTypeId: props.unitTypeId } : {}),
     ...(props.experienceId ? { experienceId: props.experienceId } : {}),
     ...(props.showSearch !== undefined ? { showSearch: props.showSearch } : {}),
+    ...(props.showClear !== undefined ? { showClear: props.showClear } : {}),
     ...(props.showExperiences !== undefined ? { showExperiences: props.showExperiences } : {}),
     ...snapshotOffer(props.puck, kind, context.locale, Boolean(context.formBuildId) || canvas),
   };

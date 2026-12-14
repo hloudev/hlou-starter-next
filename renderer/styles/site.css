@@ -2117,6 +2117,89 @@
   .hl-jr-hold--soon {
     color: var(--site-error);
   }
+  /* The checkout's « Tout effacer »: quiet, under the hold. */
+  .hl-jr-clear {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+    margin: 0;
+    padding-block-end: 12px;
+    color: var(--site-ink-soft);
+    font-size: var(--site-type-xs);
+  }
+  .hl-jr-clear .hl-jr-link {
+    color: var(--site-ink-soft);
+  }
+
+  /* bookingResume: the booking left on this device. Nothing left, no frame. */
+  .hl-jr--resume:not(:has(.hl-jr-resume)) {
+    display: none;
+  }
+  .hl-jr-resume {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    padding: 14px 20px;
+    border-radius: var(--site-radius);
+    background: var(--site-card);
+    box-shadow: inset 0 0 0 1px var(--site-hairline-strong);
+    color: var(--site-ink);
+  }
+  .hl-jr-resume__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    border-radius: 50%;
+    background: var(--site-accent-soft);
+    color: var(--site-accent);
+  }
+  .hl-jr-resume__text {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-inline-size: 200px;
+  }
+  .hl-jr-resume__text b {
+    font: 500 var(--site-type-md) var(--site-heading-font);
+  }
+  .hl-jr-resume__text span {
+    color: var(--site-ink-soft);
+  }
+  .hl-jr-resume__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+  }
+  .hl-jr-resume--card {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    padding: 0;
+    overflow: hidden;
+    box-shadow: var(--site-shadow-pop);
+  }
+  .hl-jr-resume--card .hl-jr-resume__media {
+    grid-row: 1 / span 2;
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: 120px;
+    object-fit: cover;
+  }
+  .hl-jr-resume--card .hl-jr-resume__icon {
+    display: none;
+  }
+  .hl-jr-resume--card .hl-jr-resume__text {
+    padding-block-start: 16px;
+    padding-inline: 20px;
+  }
+  .hl-jr-resume--card .hl-jr-resume__actions {
+    padding-block-end: 16px;
+    padding-inline: 20px;
+  }
 
   /* bookingCheckout (9E–9I): one page, five numbered sections. */
   .hl-jr-checkout {

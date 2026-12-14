@@ -13,6 +13,7 @@ import { CheckoutView } from './client/Checkout';
 import { ConfirmationView, DirectionsView } from './client/Confirmation';
 import { CalendarView, ExperienceDetailView, UnitDetailView } from './client/Details';
 import { ExperienceListView, PriceFromView, UnitListView } from './client/Lists';
+import { ResumeView } from './client/Resume';
 import { SearchView } from './client/Search';
 
 /* -------------------------------------------------------------------------- */
@@ -55,6 +56,8 @@ export function JourneysClient(props: JourneysIslandProps): ReactElement | null 
       return <ConfirmationView view={view} />;
     case 'directions':
       return <DirectionsView view={view} />;
+    case 'resume':
+      return <ResumeView view={view} />;
     default:
       return null;
   }

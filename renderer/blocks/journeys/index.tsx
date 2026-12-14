@@ -12,6 +12,7 @@ import {
   availabilityCalendarSchema,
   bookingCheckoutSchema,
   bookingConfirmationSchema,
+  bookingResumeSchema,
   bookingSearchSchema,
   directionsSchema,
   experienceDetailSchema,
@@ -48,10 +49,12 @@ const PURPOSES: Record<VerticalBlockKey<'journeys'>, string> = {
   experienceDetail:
     'Hlou Journeys: one outing (`experienceId` or `?experience=`): its next departures with the seats left, participants, then `checkoutHref`.',
   bookingCheckout:
-    'Hlou Journeys: the one-page checkout (stay, extras, guest, policies, payment) with the 15-minute hold and the amount charged now; the payment returns to `confirmationHref`. Put it alone on its page.',
+    'Hlou Journeys: the one-page checkout (stay, extras, guest, policies, payment) with the 15-minute hold and the amount charged now; the payment returns to `confirmationHref`. What the guest chose and typed is kept on their device (7 days at most) and filled in again on return; `showClear` draws « Tout effacer », which drops it and goes to `clearedHref`. Put it alone on its page.',
   bookingConfirmation:
     'Hlou Journeys: the confirmation page the payment returns to (`?booking=<token>`): paid, deposit, on site, request or failed with a retry.',
   directions: 'Hlou Journeys: the property’s address, GPS, route link, phone and WhatsApp.',
+  bookingResume:
+    'Hlou Journeys: « Réservation en cours » — the booking the guest started on this device and did not finish (what, dates, guests) with « Reprendre » and « Effacer », or « Paiement en attente » for a booking left at the payment page. Draws nothing when there is none, so it can sit on any page (home, list). `look` strip or card.',
 };
 
 /** A block drawn by the Journeys shell as `kind`, on the « Réservation » shelf. */
@@ -137,7 +140,7 @@ export const bookingCheckoutBlock = journeysBlock(
   'bookingCheckout',
   'checkout',
   bookingCheckoutSchema,
-  { confirmationHref: '', ...STYLE }
+  { confirmationHref: '', showClear: true, clearedHref: '/', ...STYLE }
 );
 
 export const bookingConfirmationBlock = journeysBlock(
@@ -148,6 +151,11 @@ export const bookingConfirmationBlock = journeysBlock(
 );
 
 export const directionsBlock = journeysBlock('directions', 'directions', directionsSchema, {
+  ...STYLE,
+});
+
+export const bookingResumeBlock = journeysBlock('bookingResume', 'resume', bookingResumeSchema, {
+  look: 'strip',
   ...STYLE,
 });
 

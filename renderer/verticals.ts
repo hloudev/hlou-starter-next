@@ -80,6 +80,7 @@ export const RENDERER_VERTICALS = {
       'bookingCheckout',
       'bookingConfirmation',
       'directions',
+      'bookingResume',
     ],
     books: true,
   },

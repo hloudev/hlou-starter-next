@@ -12,6 +12,7 @@ import type { View } from './shared';
 import { Icon, moneyOf, Pending, Problem, useOffer, useQuery, whatsappHref } from './shared';
 
 import { BOOKING_PARAM, getBooking, PAYMENT_FAILED_PARAM, postBooking } from '../api';
+import { clearDraft, readDraft } from '../checkout/draft';
 import { clock, dayClock, dayRange, fill } from '../format';
 
 /* -------------------------------------------------------------------------- */
@@ -104,6 +105,16 @@ export function ConfirmationView({ view }: { view: View }): ReactElement {
     const timer = window.setTimeout(() => setTries((n) => n + 1), POLL_MS);
     return () => window.clearTimeout(timer);
   }, [variant, tries]);
+
+  /* Settled one way or the other: the « Paiement en attente » this booking left on
+     the device goes. A failed payment keeps it, for « Réessayer le paiement ». */
+  useEffect(() => {
+    if (!target || !variant || variant === 'failed' || variant === 'checking') return;
+    const draft = readDraft(target);
+    if (draft?.kind !== 'payment') return;
+    const left = new URL(draft.href, window.location.href).searchParams.get(BOOKING_PARAM);
+    if (left === token) clearDraft(target, { withHold: false });
+  }, [target, variant, token]);
 
   if (!target) return <Pending rows={3} />;
   if (!token || missing) return <Problem view={view} text={d.notFound} />;
