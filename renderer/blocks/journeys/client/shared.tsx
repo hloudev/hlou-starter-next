@@ -152,7 +152,7 @@ export function Icon({ view, name }: { view: View; name: JourneysIconName }): Re
   const paths = view.icons[name];
   if (!paths || paths.length === 0) return null;
   return (
-    <svg className="hl-jr-icon" viewBox="0 0 256 256" aria-hidden="true">
+    <svg className="hl-jr-icon" data-icon={name} viewBox="0 0 256 256" aria-hidden="true">
       {paths.map((d, index) => (
         <path key={index} d={d} />
       ))}
