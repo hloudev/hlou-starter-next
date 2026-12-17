@@ -1219,6 +1219,27 @@ export function mediaFileUrlAssetId(url: string): string | null {
   }
 }
 
+/* What a URL written inside a text follows: its start, a space, a quote, a Markdown or
+   HTML delimiter. Never a host: another site's own `/api/v1/media/…` is not ours. */
+const EMBEDDED_MEDIA_URL =
+  /(^|[\s"'(<=])((?:\/[^/\s"'()<>?#]+)?\/api\/v1\/media\/[^/\s"'()<>?#]+\/file\/[A-Za-z0-9_%-]+(?:\?[^\s"'()<>#]*)?)/g;
+
+/**
+ * Every session-gated media URL written INSIDE a text (a Markdown body's
+ * `![](/api/v1/media/…)`, an HTML `src`), through `toUrl`; `null` keeps one as it was.
+ */
+export function mapEmbeddedMediaUrls(
+  text: string,
+  toUrl: (assetId: string, url: string) => string | null
+): string {
+  if (!text.includes('/api/v1/media/')) return text;
+  return text.replace(EMBEDDED_MEDIA_URL, (match: string, before: string, url: string) => {
+    const assetId = mediaFileUrlAssetId(url);
+    const next = assetId ? toUrl(assetId, url) : null;
+    return next === null ? match : `${before}${next}`;
+  });
+}
+
 /**
  * Where an asset's bytes are in one context: `preset` absent → the original,
  * a preset → that rendition. `null` keeps an original's URL as it was, and
@@ -1283,10 +1304,11 @@ function mapMediaUrls(
   docs: Readonly<Record<string, MediaDoc>>
 ): unknown {
   if (Array.isArray(value)) return value.map((item) => mapMediaUrls(item, resolve, docs));
-  /* A URL as a plain string (a code variant's `data.logo`): no rungs to rebuild. */
+  /* A URL as a plain string (a code variant's `data.logo`), or written inside a text
+     (a record's Markdown body): no rungs to rebuild. */
   if (typeof value === 'string') {
     const assetId = mediaFileUrlAssetId(value);
-    return (assetId ? resolve(assetId) : null) ?? value;
+    return (assetId ? resolve(assetId) : null) ?? mapEmbeddedMediaUrls(value, (id) => resolve(id));
   }
   if (!isRecord(value)) return value;
 
@@ -1324,7 +1346,8 @@ function mapMediaUrls(
  * session-gated route, which answers `401` to the one viewer these rewrites
  * exist for — the visitor of a published site, and the holder of a share
  * link. A code variant's own props can name one as a plain string; it is
- * rewritten the same way. `resolve` returning null leaves a URL as it was.
+ * rewritten the same way, and so is one written inside a text (a record's
+ * Markdown body). `resolve` returning null leaves a URL as it was.
  *
  * Every media value it rewrites also gets the asset's ready `renditions`
  *, each through `resolve(assetId, preset)`: the
