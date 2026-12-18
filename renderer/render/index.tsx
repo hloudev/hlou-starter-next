@@ -32,6 +32,7 @@ import { childrenOf, slotsOf, subtreeIds } from '../doc/tree';
 import { motionOrigins } from '../motion/bridge';
 import { hasMotion } from '../motion/compile';
 import { resolveDoc } from '../resolve';
+import { REVIEW_SCRIPT_ATTRIBUTE, reviewBridgeScript } from '../review/bridge';
 import { attributionFooter } from '../site/attribution-footer';
 import { previewNoticeMessages } from '../site/messages';
 
@@ -250,12 +251,23 @@ export function SiteRender({
      that carries motion — its own or its components'. A page without any
      ships no motion code. Never in the canvas, which runs its own (MO5). */
   const motion = mode !== 'canvas' && hasMotion(resolved.doc, drawn);
-  if (!motion && !notice) return drawnPage;
-  const origins = motion ? motionOrigins(formEndpoint, records) : [];
+  /* Preview's comment bridge, on every page outside the canvas: a build
+     framed on its own origin (hosted, or with hand-written code) answers
+     Preview through it, and stays inert anywhere else. An inline script, not
+     an island: an island would load React on a page that carries none. */
+  const review = mode !== 'canvas';
+  if (!motion && !notice && !review) return drawnPage;
+  const origins = motion || review ? motionOrigins(formEndpoint, records) : [];
   return (
     <>
       {notice}
       {drawnPage}
+      {review ? (
+        <script
+          {...{ [REVIEW_SCRIPT_ATTRIBUTE]: '' }}
+          dangerouslySetInnerHTML={{ __html: reviewBridgeScript(origins) }}
+        />
+      ) : null}
       {motion ? (
         <Island
           name="motion"
