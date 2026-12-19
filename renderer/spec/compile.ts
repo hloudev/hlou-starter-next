@@ -316,6 +316,7 @@ export function compileSiteSpec(
       /* Absent is automatic: the builder decides from the domain. */
       ...(site.project.indexable !== undefined ? { indexable: site.project.indexable } : {}),
       attribution: resolveAttribution(site.project.attribution),
+      ...(site.project.seo ? { seo: site.project.seo } : {}),
     },
     ...(verticals ? { verticals } : {}),
     generatedAt: options.generatedAt ?? EPOCH,

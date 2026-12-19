@@ -76,6 +76,8 @@ export type SiteMetadata = {
   openGraph?: OpenGraph;
   twitter?: Twitter;
   robots?: { index: boolean; follow: boolean };
+  /** Search consoles' ownership tags; `other` is Bing's `msvalidate.01`. */
+  verification?: { google?: string; other?: Record<string, string> };
   icons?: { icon: IconLink[]; apple: IconLink[] };
 };
 
@@ -212,7 +214,24 @@ export function layoutMetadata(snapshot: SiteSnapshot, env: SiteEnv, locale: str
     openGraph: { type: 'website', siteName, locale, title: siteName, description, images },
     twitter: twitterCard(snapshot, { title: siteName, description, images }),
     robots: siteRobots(snapshot, env),
+    ...siteVerification(snapshot),
     icons: siteIcons(snapshot),
+  };
+}
+
+/**
+ * Google Search Console's and Bing Webmaster Tools' ownership tags, from
+ * `settings.seo.verification`. Written on every build, closed or not: proving
+ * ownership is not asking to be indexed, and the agency verifies before launch.
+ */
+export function siteVerification(snapshot: SiteSnapshot): Pick<SiteMetadata, 'verification'> {
+  const { google, bing } = snapshot.settings.seo?.verification ?? {};
+  if (!google && !bing) return {};
+  return {
+    verification: {
+      ...(google ? { google } : {}),
+      ...(bing ? { other: { 'msvalidate.01': bing } } : {}),
+    },
   };
 }
 
@@ -351,7 +370,7 @@ function metadataTags(
   const head: HeadTag[] = [];
   const meta = (attrs: Record<string, string>) => head.push({ tag: 'meta', attrs });
   const link = (attrs: Record<string, string>) => head.push({ tag: 'link', attrs });
-  const { description, openGraph: og, twitter, robots, alternates, icons } = metadata;
+  const { description, openGraph: og, twitter, robots, verification, alternates, icons } = metadata;
 
   if (metadata.title !== undefined) head.push({ tag: 'title', text: metadata.title });
   if (description) meta({ name: 'description', content: description });
@@ -364,6 +383,11 @@ function metadataTags(
       name: 'robots',
       content: `${robots.index ? 'index' : 'noindex'}, ${robots.follow ? 'follow' : 'nofollow'}`,
     });
+  }
+  if (verification?.google)
+    meta({ name: 'google-site-verification', content: verification.google });
+  for (const [name, content] of Object.entries(verification?.other ?? {})) {
+    meta({ name, content });
   }
   if (alternates) {
     link({ rel: 'canonical', href: resolveSiteUrl(env, alternates.canonical) });
@@ -453,6 +477,7 @@ export function siteDocument(input: {
       description: 'description' in page ? page.description : layout.description,
       applicationName: layout.applicationName,
       robots: page.robots ?? layout.robots,
+      verification: layout.verification,
       alternates: page.alternates,
       openGraph: page.openGraph ?? layout.openGraph,
       twitter: page.twitter ?? layout.twitter,

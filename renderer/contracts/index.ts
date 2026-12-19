@@ -952,6 +952,84 @@ export const DEFAULT_SITE_ATTRIBUTION: SiteAttribution = {
   offsetY: 16,
 };
 
+/** The longest `robots.txt` a site may set by hand (Google reads 500 KiB; 16 KiB is plenty). */
+export const SITE_ROBOTS_TXT_MAX = 16_384;
+/** The longest `llms.txt` a site may set by hand. */
+export const SITE_LLMS_TXT_MAX = 65_536;
+
+/**
+ * A search console's verification token: the `content` of its `<meta>` tag
+ * (Google's is base64url, Bing's hex). Never markup: it lands in an attribute.
+ */
+export const siteVerificationTokenSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_\-.=+/]{1,200}$/, 'Expected the content of the verification tag');
+
+export const SITE_STRUCTURED_DATA_TYPES = ['Organization', 'LocalBusiness'] as const;
+export type SiteStructuredDataType = (typeof SITE_STRUCTURED_DATA_TYPES)[number];
+
+const shortText = z.string().trim().max(200);
+
+/**
+ * The owner's schema.org description, beyond the name, logo and social
+ * profiles the identity already gives. `LocalBusiness` adds a place and hours;
+ * `openingHours` is schema.org's own text (`Mo-Fr 09:00-18:00`), one rule per line.
+ */
+export const siteStructuredDataSchema = z
+  .object({
+    type: z.enum(SITE_STRUCTURED_DATA_TYPES),
+    streetAddress: shortText.optional(),
+    postalCode: z.string().trim().max(20).optional(),
+    locality: shortText.optional(),
+    region: shortText.optional(),
+    /** ISO 3166-1 alpha-2. */
+    country: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z]{2}$/, 'Expected a two-letter country code')
+      .optional(),
+    phone: z.string().trim().max(40).optional(),
+    email: z.email().max(200).optional(),
+    priceRange: z.string().trim().max(20).optional(),
+    openingHours: z.string().trim().max(600).optional(),
+  })
+  .strict();
+export type SiteStructuredData = z.infer<typeof siteStructuredDataSchema>;
+
+/**
+ * `settings.seo`: what search engines and AI crawlers may read, beyond the
+ * site-wide `indexable`. Every switch is absent = allowed, as every build was
+ * before it existed. A closed build (a preview, a dev builder, `indexable`
+ * off) ignores all of it: closed always wins.
+ *
+ * - `aiSearch`: assistants that fetch a page to answer a question
+ *   (`AI_SEARCH_CRAWLERS`). `aiTraining`: crawlers that collect for model
+ *   training (`AI_TRAINING_CRAWLERS`). `false` disallows the family in
+ *   `robots.txt`.
+ * - `llmsTxt`: `false` publishes no `llms.txt`.
+ * - `robotsTxtOverride` / `llmsTxtOverride`: the file, written by hand; the
+ *   builder writes it over the generated one, on an open build only.
+ */
+export const siteSeoSchema = z
+  .object({
+    aiSearch: z.boolean().optional(),
+    aiTraining: z.boolean().optional(),
+    llmsTxt: z.boolean().optional(),
+    verification: z
+      .object({
+        google: siteVerificationTokenSchema.optional(),
+        bing: siteVerificationTokenSchema.optional(),
+      })
+      .strict()
+      .optional(),
+    structuredData: siteStructuredDataSchema.optional(),
+    robotsTxtOverride: z.string().max(SITE_ROBOTS_TXT_MAX).optional(),
+    llmsTxtOverride: z.string().max(SITE_LLMS_TXT_MAX).optional(),
+  })
+  .strict();
+export type SiteSeo = z.infer<typeof siteSeoSchema>;
+
 /**
  * What a machine reads once per site. What a visitor reads and
  * can differ per language is a site slot instead — `site.name`,
@@ -976,6 +1054,8 @@ export const siteSettingsSchema = z.object({
   attribution: siteAttributionSchema.optional(),
   /** Light only, dark only, or both; absent → `DEFAULT_SITE_COLOR_MODE`. */
   colorMode: siteColorModeSchema.optional(),
+  /** Search engines and AI crawlers beyond `indexable` (Référencement tab). */
+  seo: siteSeoSchema.optional(),
 });
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 

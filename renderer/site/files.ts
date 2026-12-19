@@ -4,6 +4,7 @@
 
 import type { SiteSnapshot } from '../contracts';
 import type { SiteEnv } from './env';
+import { AI_CRAWLERS } from './crawlers';
 import { absoluteUrl, siteIsIndexable } from './env';
 import { escapeHtml } from './head';
 import {
@@ -30,9 +31,17 @@ export type SitemapEntry = {
   alternates: { languages: Record<string, string> };
 };
 
-/** Shaped as Next's `MetadataRoute.Robots`: one rule, allow or disallow. */
+/** One `robots.txt` group: who, and allow or disallow. */
+export type RobotsRule =
+  | { userAgent: string | string[]; allow: string }
+  | { userAgent: string | string[]; disallow: string };
+
+/**
+ * Shaped as Next's `MetadataRoute.Robots`: one rule, or one per group when
+ * the site turns AI crawlers away.
+ */
 export type RobotsData = {
-  rules: { userAgent: string; allow: string } | { userAgent: string; disallow: string };
+  rules: RobotsRule | RobotsRule[];
   sitemap: string;
 };
 
@@ -109,21 +118,34 @@ export function sitemapXml(entries: readonly SitemapEntry[]): string {
 
 /**
  * The site's crawl rule: nothing on a preview build, on a build the platform
- * closed, or when the site is set not to be indexed; everything otherwise.
+ * closed, or when the site is set not to be indexed; otherwise everything,
+ * less the AI-crawler families the site turned away (`settings.seo`).
+ * Closed wins: a closed site writes no AI group, everyone is already out.
  */
 export function robotsData(env: SiteEnv, snapshot: SiteSnapshot): RobotsData {
-  const closed = !siteIsIndexable(env, snapshot.settings);
-  return {
-    rules: closed ? { userAgent: '*', disallow: '/' } : { userAgent: '*', allow: '/' },
-    sitemap: `${env.siteUrl}/sitemap.xml`,
-  };
+  const sitemap = `${env.siteUrl}/sitemap.xml`;
+  if (!siteIsIndexable(env, snapshot.settings)) {
+    return { rules: { userAgent: '*', disallow: '/' }, sitemap };
+  }
+  const seo = snapshot.settings.seo;
+  const blocked = [
+    ...(seo?.aiSearch === false ? AI_CRAWLERS.aiSearch : []),
+    ...(seo?.aiTraining === false ? AI_CRAWLERS.aiTraining : []),
+  ];
+  const all: RobotsRule = { userAgent: '*', allow: '/' };
+  if (blocked.length === 0) return { rules: all, sitemap };
+  return { rules: [all, { userAgent: blocked, disallow: '/' }], sitemap };
 }
 
 /** `robots.txt`, written the way Next writes it. */
 export function robotsTxt(data: RobotsData): string {
-  const rule =
-    'allow' in data.rules ? `Allow: ${data.rules.allow}` : `Disallow: ${data.rules.disallow}`;
-  return `User-Agent: ${data.rules.userAgent}\n${rule}\n\nSitemap: ${data.sitemap}\n`;
+  const rules = Array.isArray(data.rules) ? data.rules : [data.rules];
+  const groups = rules.map((rule) => {
+    const agents = Array.isArray(rule.userAgent) ? rule.userAgent : [rule.userAgent];
+    const directive = 'allow' in rule ? `Allow: ${rule.allow}` : `Disallow: ${rule.disallow}`;
+    return `${agents.map((agent) => `User-Agent: ${agent}`).join('\n')}\n${directive}\n`;
+  });
+  return `${groups.join('\n')}\nSitemap: ${data.sitemap}\n`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -139,11 +161,12 @@ function inline(text: string): string {
  * `llms.txt` (llmstxt.org): the site's name and description, then every page
  * the sitemap lists — title, absolute URL, description — one section per
  * locale, the source locale first. `null` when the site is closed to search
- * engines: what crawlers may not read, the file does not
- * advertise.
+ * engines (what crawlers may not read, the file does not advertise), or when
+ * the site chose to publish none (`settings.seo.llmsTxt: false`).
  */
 export function llmsTxt(snapshot: SiteSnapshot, env: SiteEnv): string | null {
   if (!siteIsIndexable(env, snapshot.settings)) return null;
+  if (snapshot.settings.seo?.llmsTxt === false) return null;
   const source = getSourceLocale(snapshot).code;
   const byLocale = new Map<string, string[]>();
   for (const route of siteRoutes(snapshot)) {

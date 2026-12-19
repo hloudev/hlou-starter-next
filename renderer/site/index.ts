@@ -47,6 +47,7 @@ export {
   siteDocument,
   siteHtmlAttrs,
   siteRobots,
+  siteVerification,
   siteViewport,
 } from './seo';
 export type { PageSeo, SiteHtmlAttrs, SiteMetadata, SiteViewport } from './seo';
@@ -54,7 +55,9 @@ export { organizationJsonLd, serializeJsonLd, webPageJsonLd, webSiteJsonLd } fro
 export type { JsonLd } from './jsonld';
 export { formEndpointBase, HONEYPOT_FIELD } from './forms';
 export { llmsTxt, robotsData, robotsTxt, sitemapEntries, sitemapXml, webManifest } from './files';
-export type { RobotsData, SitemapEntry, WebManifest } from './files';
+export type { RobotsData, RobotsRule, SitemapEntry, WebManifest } from './files';
+export { AI_CRAWLERS, AI_SEARCH_CRAWLERS, AI_TRAINING_CRAWLERS } from './crawlers';
+export type { AiCrawlerFamily } from './crawlers';
 export { redirectStubs } from './redirects';
 export type { RedirectStub } from './redirects';
 export { socialProfileUrl, socialProfileUrls, xHandle } from './social';

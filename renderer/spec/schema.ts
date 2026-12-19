@@ -18,6 +18,7 @@ import {
   SITE_ATTRIBUTION_SIZES,
   SITE_ATTRIBUTION_TONES,
   SITE_COLOR_MODES,
+  siteSeoSchema,
   siteThemeDensitySchema,
   siteThemeRadiusSchema,
   siteThemeTypographySchema,
@@ -311,6 +312,8 @@ export const specProjectSchema = z
     indexable: z.boolean().optional(),
     site: specSiteSettingsSchema.optional(),
     attribution: specAttributionSchema.optional(),
+    /** Search engines and AI crawlers beyond `indexable`; absent = every switch allowed. */
+    seo: siteSeoSchema.optional(),
   })
   .strict();
 
