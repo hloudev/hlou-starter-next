@@ -12,7 +12,7 @@
  *     parent → page   { type: 'hl:review', action: 'ping', full? }
  *                     { type: 'hl:review', action: 'mode', comment, cursor }
  *                     { type: 'hl:review', action: 'scrollTo', top }
- *     page → parent   { type: 'hl:review', action: 'ready' }
+ *     page → parent   { type: 'hl:review', action: 'ready', path? }
  *                     { type: 'hl:review', action: 'frame', viewport, scroll, doc, blocks? }
  *                     { type: 'hl:review', action: 'hover', block }
  *                     { type: 'hl:review', action: 'pick', x, y, block }
@@ -23,7 +23,13 @@
  * to notice a page that stopped answering, so the others carry nothing more.
  * `frame` goes at most once per animation frame. Block boxes are in DOCUMENT
  * px, so they only change with the layout: a frame that only scrolled leaves
- * `blocks` out. In comment mode the page keeps presses and clicks from its own
+ * `blocks` out, and so does one whose boxes measure the same as the last sent
+ * (a reveal class, a sticky header: the DOM changed, the layout did not). A
+ * DOM change is measured a moment later, at most a few times a second, so a
+ * page that mutates on every scroll frame does not send its blocks sixty
+ * times a second. `ready` carries the page's `path` (its `location.pathname`,
+ * added in refactor series 2; a page built before says none): the parent
+ * learns of a link followed inside the frame. In comment mode the page keeps presses and clicks from its own
  * handlers (no link followed, no button pressed) and reports them as `pick`;
  * the wheel and touch scrolling stay the visitor's.
  *
@@ -88,7 +94,12 @@ export type ReviewKey = {
 };
 
 export type ReviewReport =
-  | { type: typeof REVIEW_MESSAGE_TYPE; action: 'ready' }
+  | {
+      type: typeof REVIEW_MESSAGE_TYPE;
+      action: 'ready';
+      /** The page's `location.pathname`. Absent from a page built before it was sent. */
+      path?: string;
+    }
   | ReviewFrame
   | { type: typeof REVIEW_MESSAGE_TYPE; action: 'hover'; block: ReviewBlock | null }
   | {
@@ -164,7 +175,9 @@ export function readReviewReport(data: unknown): ReviewReport | null {
   if (!isRecord(data) || data.type !== REVIEW_MESSAGE_TYPE) return null;
   switch (data.action) {
     case 'ready':
-      return { type: REVIEW_MESSAGE_TYPE, action: 'ready' };
+      return typeof data.path === 'string' && data.path.length <= 2048
+        ? { type: REVIEW_MESSAGE_TYPE, action: 'ready', path: data.path }
+        : { type: REVIEW_MESSAGE_TYPE, action: 'ready' };
     case 'frame': {
       const viewport = readSize(data.viewport);
       const scroll = readPoint(data.scroll);
@@ -243,6 +256,8 @@ export function listenForReview(win: Window, allowed: readonly string[] = []): (
     'submit',
   ];
   const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$|\.localhost$/i;
+  /* A DOM change is measured this long after the first one, not on each (ms). */
+  const SETTLE = 200;
   const doc = win.document;
 
   type Rect = { x: number; y: number; width: number; height: number };
@@ -253,6 +268,11 @@ export function listenForReview(win: Window, allowed: readonly string[] = []): (
   let cursorNow: string | null = null;
   let raf = 0;
   let layoutMoved = true;
+  /* The parent asked for the blocks, moved or not. */
+  let wantsBlocks = true;
+  /* The blocks last sent, to tell a layout that moved from a DOM that only changed. */
+  let sentBlocks = '';
+  let settling = 0;
   let hoverPoint: { x: number; y: number } | null = null;
   let hovered: string | null = null;
   const cleanups: Array<() => void> = [];
@@ -330,9 +350,13 @@ export function listenForReview(win: Window, allowed: readonly string[] = []): (
         height: Math.max(root?.scrollHeight ?? 0, win.innerHeight),
       },
     };
-    if (layoutMoved) {
-      frame.blocks = measure(scroll);
+    if (layoutMoved || wantsBlocks) {
+      const blocks = measure(scroll);
+      const key = JSON.stringify(blocks);
+      if (wantsBlocks || key !== sentBlocks) frame.blocks = blocks;
+      sentBlocks = key;
       layoutMoved = false;
+      wantsBlocks = false;
     }
     post(frame);
     if (hoverPoint && commenting) {
@@ -357,6 +381,15 @@ export function listenForReview(win: Window, allowed: readonly string[] = []): (
       raf = 0;
       sendFrame();
     });
+  };
+
+  /* A DOM change: measure once it has had `SETTLE` to finish, whatever fired since. */
+  const settle = () => {
+    if (settling) return;
+    settling = win.setTimeout(() => {
+      settling = 0;
+      schedule(true);
+    }, SETTLE);
   };
 
   const listen = (
@@ -403,7 +436,7 @@ export function listenForReview(win: Window, allowed: readonly string[] = []): (
       cleanups.push(() => observer.disconnect());
     }
     if (typeof MutationObserver === 'function' && doc.body) {
-      const observer = new MutationObserver(() => schedule(true));
+      const observer = new MutationObserver(settle);
       observer.observe(doc.body, { childList: true, subtree: true, attributes: true });
       cleanups.push(() => observer.disconnect());
     }
@@ -474,9 +507,10 @@ export function listenForReview(win: Window, allowed: readonly string[] = []): (
     if (first) attach();
     target = { win: event.source as Window, origin: event.origin };
     if (action === 'ping') {
-      post({ action: 'ready' });
+      const path = win.location.pathname;
+      post(typeof path === 'string' ? { action: 'ready', path } : { action: 'ready' });
       if (!first && data.full !== true) return;
-      layoutMoved = true;
+      wantsBlocks = true;
       sendFrame();
     } else if (action === 'mode') {
       const next = data.comment === true;
@@ -500,6 +534,7 @@ export function listenForReview(win: Window, allowed: readonly string[] = []): (
   return () => {
     win.removeEventListener('message', onMessage);
     if (raf) win.cancelAnimationFrame(raf);
+    if (settling) win.clearTimeout(settling);
     setCursor(null);
     for (const cleanup of cleanups.splice(0)) cleanup();
   };
