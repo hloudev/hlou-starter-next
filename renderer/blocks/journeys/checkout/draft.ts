@@ -2,9 +2,11 @@
 /*                                DEPENDENCIES                                */
 /* -------------------------------------------------------------------------- */
 
-import type { ApiTarget } from '../api';
+import type { ApiTarget, Booking } from '../api';
 import type { Added, Guest, PayChoice } from './logic';
 import { createHolds, siteSlot, siteStorage } from './hold';
+
+import { BOOKING_PARAM, BookingApiError, getBooking } from '../api';
 
 /*
  * The booking a guest started and did not finish, kept on their device
@@ -17,9 +19,13 @@ import { createHolds, siteSlot, siteStorage } from './hold';
  * until the booking is made. `payment`: a booking made and sent to pay, until
  * the confirmation page sees it settled; it keeps only the confirmation link.
  *
- * It lasts at most `DRAFT_TTL_MS` (seven days), and never past the stay's or
- * outing's first day. `clearDraft` drops it with the hold (the guest's « Tout
- * effacer »). The consent box is never kept: it is asked again each time.
+ * It lasts at most `DRAFT_TTL_MS` (seven days) from its first save, whatever
+ * the visits since, and never past the stay's or outing's first day, a day of
+ * the property's calendar when the reader knows its time zone. `clearDraft`
+ * drops it with the hold (the guest's « Tout effacer »), and a tab that hears
+ * it (`onDraftCleared`) stops saving. A `payment` draft also goes once the
+ * booking's own state says it no longer waits (`settlePaymentDraft`). The
+ * consent box is never kept: it is asked again each time.
  * No React: the checkout, the confirmation and the resume block share it.
  */
 
@@ -88,6 +94,7 @@ export const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const DRAFT_EVENT = 'hl-jr-draft';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const PAY_CHOICES: ReadonlySet<string> = new Set([
   'deposit',
   'full',
@@ -201,11 +208,61 @@ export function draftOf(value: unknown): Draft | null {
   };
 }
 
-/** Still worth keeping at `now`: younger than the TTL, its first day not past. */
-export function draftAlive(draft: Draft, now: Date): boolean {
+/** The day in `timeZone` (IANA), `YYYY-MM-DD`; the device's day for a zone it does not know. */
+export function dayIn(timeZone: string, at: Date): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      calendar: 'gregory',
+      numberingSystem: 'latn',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(at);
+    const part = (type: string) => parts.find((entry) => entry.type === type)?.value ?? '';
+    const day = `${part('year')}-${part('month')}-${part('day')}`;
+    return DAY.test(day) ? day : localDay(at);
+  } catch {
+    return localDay(at);
+  }
+}
+
+/** Younger than the TTL at `now`, counted from its first save. */
+function draftYoung(draft: Draft, now: Date): boolean {
   const saved = Date.parse(draft.savedAt);
-  if (!Number.isFinite(saved) || now.getTime() - saved > DRAFT_TTL_MS) return false;
-  return draft.what.from >= localDay(now);
+  return Number.isFinite(saved) && now.getTime() - saved <= DRAFT_TTL_MS;
+}
+
+/**
+ * Still worth keeping at `now`: younger than the TTL, its first day not past. The day
+ * is the property's when `timeZone` names its zone (the offer's, or the snapshot's at
+ * first paint); without it, the device's, which can be a day off for a guest far from
+ * the property (JD1).
+ */
+export function draftAlive(draft: Draft, now: Date, timeZone?: string): boolean {
+  if (!draftYoung(draft, now)) return false;
+  return draft.what.from >= (timeZone ? dayIn(timeZone, now) : localDay(now));
+}
+
+/** The same draft as the one kept: its seven days go on, they do not start again. */
+function sameDraft(kept: Draft, next: Draft): boolean {
+  if (kept.kind !== next.kind) return false;
+  /* A checkout draft is the guest's one booking in progress, whatever they pick next;
+     a payment draft is one booking, named by its confirmation link. */
+  return kept.kind === 'checkout' || kept.href === next.href;
+}
+
+/** The slot's raw value as a draft, or `null`; nothing is dropped. */
+function keptDraft(
+  storage: NonNullable<ReturnType<typeof siteStorage>>,
+  slot: string
+): Draft | null {
+  try {
+    const raw = storage.getItem(slot);
+    return raw === null ? null : draftOf(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }
 
 function announce(): void {
@@ -234,7 +291,13 @@ function sweepDrafts(storage: NonNullable<ReturnType<typeof siteStorage>>, own: 
       } catch {
         /* Not JSON: dropped below. */
       }
-      if (!draft || !draftAlive(draft, now)) dead.push(key);
+      /* Another site's time zone is not known here, and its day is never more than
+         one behind the device's: a draft is swept a day late rather than a day early. */
+      const alive =
+        draft &&
+        draftYoung(draft, now) &&
+        draft.what.from >= localDay(new Date(now.getTime() - DAY_MS));
+      if (!alive) dead.push(key);
     }
     dead.forEach((key) => all.removeItem(key));
   } catch {
@@ -245,8 +308,9 @@ function sweepDrafts(storage: NonNullable<ReturnType<typeof siteStorage>>, own: 
 /**
  * The guest's unfinished booking on the site `target` names, or `null`. One
  * too old, past its first day or not a draft is dropped as it is read.
+ * `timeZone`: the property's, when the caller has it (`draftAlive`).
  */
-export function readDraft(target: ApiTarget, now = new Date()): Draft | null {
+export function readDraft(target: ApiTarget, now = new Date(), timeZone?: string): Draft | null {
   const storage = siteStorage();
   if (!storage) return null;
   const slot = siteSlot('draft', target);
@@ -255,7 +319,7 @@ export function readDraft(target: ApiTarget, now = new Date()): Draft | null {
     const raw = storage.getItem(slot);
     if (raw === null) return null;
     const draft = draftOf(JSON.parse(raw));
-    if (draft && draftAlive(draft, now)) return draft;
+    if (draft && draftAlive(draft, now, timeZone)) return draft;
     storage.removeItem(slot);
   } catch {
     /* Blocked or not JSON: nothing kept. */
@@ -263,13 +327,21 @@ export function readDraft(target: ApiTarget, now = new Date()): Draft | null {
   return null;
 }
 
-/** Keeps `draft` (its `savedAt` now). Full or blocked storage keeps nothing. */
+/**
+ * Keeps `draft`. Its `savedAt` is the first save's: a draft already kept and still
+ * young keeps its own, so the seven days count from the day the guest started, not
+ * from each visit (the checkout saves again after every restore, L4d). A new draft,
+ * or one after a clear, starts at `now`. Full or blocked storage keeps nothing.
+ */
 export function saveDraft(target: ApiTarget, draft: Draft, now = new Date()): void {
   try {
-    siteStorage()?.setItem(
-      siteSlot('draft', target),
-      JSON.stringify({ ...draft, savedAt: now.toISOString() })
-    );
+    const storage = siteStorage();
+    if (!storage) return;
+    const slot = siteSlot('draft', target);
+    const kept = keptDraft(storage, slot);
+    const savedAt =
+      kept && sameDraft(kept, draft) && draftYoung(kept, now) ? kept.savedAt : now.toISOString();
+    storage.setItem(slot, JSON.stringify({ ...draft, savedAt }));
   } catch {
     return;
   }
@@ -304,4 +376,55 @@ export function onDraftChange(target: ApiTarget, fn: () => void): () => void {
     window.removeEventListener(DRAFT_EVENT, fn);
     window.removeEventListener('storage', onStorage);
   };
+}
+
+/**
+ * Calls `fn` when the draft is cleared, in this tab or another: a change that leaves
+ * the slot empty. A checkout page stops saving on it, so a tab left open never brings
+ * back what « Effacer » dropped elsewhere (L4e). Returns the stop.
+ */
+export function onDraftCleared(target: ApiTarget, fn: () => void): () => void {
+  const slot = siteSlot('draft', target);
+  return onDraftChange(target, () => {
+    try {
+      if (siteStorage()?.getItem(slot) == null) fn();
+    } catch {
+      /* Blocked storage keeps nothing: there is nothing to stop. */
+    }
+  });
+}
+
+/** A booking still waiting for its online payment: « Paiement en attente » is true. */
+export function paymentWaits(booking: Pick<Booking, 'status' | 'transfer'>): boolean {
+  return booking.status === 'pending_payment' && !booking.transfer;
+}
+
+/**
+ * Asks the booking a `payment` draft names how it stands, and drops the draft once it
+ * no longer waits for an online payment (paid, cancelled, run out, to be paid by
+ * transfer) or is gone: the confirmation page does the same when it is opened, and a
+ * guest who paid and closed the tab never opens it (L4c). Kept when the API cannot be
+ * asked. Resolves `true` when the draft was dropped.
+ */
+export async function settlePaymentDraft(
+  target: ApiTarget,
+  draft: Draft,
+  ask: (target: ApiTarget, path: string) => Promise<Booking> = getBooking<Booking>
+): Promise<boolean> {
+  if (draft.kind !== 'payment') return false;
+  const token = new URL(draft.href, 'https://site.invalid').searchParams.get(BOOKING_PARAM);
+  if (!token) return false;
+  let settled: boolean;
+  try {
+    settled = !paymentWaits(await ask(target, `bookings/${encodeURIComponent(token)}`));
+  } catch (error) {
+    settled = error instanceof BookingApiError && error.status === 404;
+  }
+  if (!settled) return false;
+  /* The answer took a while: only the draft that was asked about goes. */
+  const storage = siteStorage();
+  const kept = storage ? keptDraft(storage, siteSlot('draft', target)) : null;
+  if (kept?.kind !== 'payment' || kept.href !== draft.href) return false;
+  clearDraft(target, { withHold: false });
+  return true;
 }

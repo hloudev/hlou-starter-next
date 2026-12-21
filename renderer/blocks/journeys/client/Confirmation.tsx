@@ -110,11 +110,11 @@ export function ConfirmationView({ view }: { view: View }): ReactElement {
      the device goes. A failed payment keeps it, for « Réessayer le paiement ». */
   useEffect(() => {
     if (!target || !variant || variant === 'failed' || variant === 'checking') return;
-    const draft = readDraft(target);
+    const draft = readDraft(target, new Date(), offer?.property.timezone);
     if (draft?.kind !== 'payment') return;
     const left = new URL(draft.href, window.location.href).searchParams.get(BOOKING_PARAM);
     if (left === token) clearDraft(target, { withHold: false });
-  }, [target, variant, token]);
+  }, [target, variant, token, offer?.property.timezone]);
 
   if (!target) return <Pending rows={3} />;
   if (!token || missing) return <Problem view={view} text={d.notFound} />;

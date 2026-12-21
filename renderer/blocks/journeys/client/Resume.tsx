@@ -10,7 +10,14 @@ import type { Draft, DraftWhat } from '../checkout/draft';
 import type { View } from './shared';
 import { guestsText, Icon, Photo, useMounted, useOffer } from './shared';
 
-import { clearDraft, EMPTY_GUEST, localDay, onDraftChange, readDraft } from '../checkout/draft';
+import {
+  clearDraft,
+  EMPTY_GUEST,
+  localDay,
+  onDraftChange,
+  readDraft,
+  settlePaymentDraft,
+} from '../checkout/draft';
 import { dayRange, dayWeek, nightsBetween, plural, shiftDay } from '../format';
 
 /* -------------------------------------------------------------------------- */
@@ -58,7 +65,9 @@ function whenText(view: View, what: DraftWhat): string {
  * this device and did not finish (`checkout/draft.ts`), with « Reprendre » back
  * to the filled checkout and « Effacer », which asks once, then drops it and
  * the hold. A booking left at the payment page reads « Paiement en attente »
- * and leads to its confirmation page, which offers to pay again. With none it
+ * and leads to its confirmation page, which offers to pay again; the block
+ * first asks the booking how it stands, and says nothing when it is paid or
+ * gone (`settlePaymentDraft`). With none it
  * draws nothing (the block's frame folds away, `site.css`); the canvas draws a
  * sample so the block can be placed.
  */
@@ -66,18 +75,43 @@ export function ResumeView({ view }: { view: View }): ReactElement | null {
   const { messages: m, target } = view;
   const r = m.resume_;
   const mounted = useMounted();
-  const { offer } = useOffer(view);
+  const { offer, failed } = useOffer(view);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [asking, setAsking] = useState(false);
 
-  useEffect(() => {
-    if (!target) return;
-    const read = () => setDraft(readDraft(target));
-    read();
-    return onDraftChange(target, read);
-  }, [target]);
+  /* The payment draft the booking's own state confirmed as still waiting (its href). */
+  const [waiting, setWaiting] = useState<string | null>(null);
 
-  const shown = target ? draft : mounted ? sample(view) : null;
+  /* The property's zone, from the snapshot at first paint: the draft's first day is
+     past by its calendar, not the device's (JD1). */
+  const zone = offer?.property.timezone;
+  useEffect(() => {
+    /* No zone yet (no snapshot, the offer on its way): reading now could drop, by the
+       device's day, a draft still good at the property. An offer that failed reads anyway. */
+    if (!target || (!zone && !failed)) return;
+    let live = true;
+    let asked = '';
+    const read = () => {
+      const kept = readDraft(target, new Date(), zone);
+      setDraft(kept);
+      /* « Paiement en attente » is said only once the booking says so: paid since, or
+         run out, the draft goes without the confirmation page being opened (L4c). */
+      if (kept?.kind !== 'payment' || kept.href === asked) return;
+      asked = kept.href;
+      void settlePaymentDraft(target, kept).then((dropped) => {
+        if (live && !dropped) setWaiting(kept.href);
+      });
+    };
+    read();
+    const stop = onDraftChange(target, read);
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [target, zone, failed]);
+
+  const kept = draft?.kind === 'payment' && draft.href !== waiting ? null : draft;
+  const shown = target ? kept : mounted ? sample(view) : null;
   if (!shown) return null;
 
   const pay = shown.kind === 'payment';

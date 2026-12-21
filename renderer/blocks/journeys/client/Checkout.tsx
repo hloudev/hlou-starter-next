@@ -27,7 +27,7 @@ import {
 } from './shared';
 
 import { BOOKING_ERRORS, BOOKING_PARAM, BookingApiError, getBooking } from '../api';
-import { clearDraft, EMPTY_GUEST, readDraft, saveDraft } from '../checkout/draft';
+import { clearDraft, EMPTY_GUEST, onDraftCleared, readDraft, saveDraft } from '../checkout/draft';
 import { ExperienceStep } from '../checkout/ExperienceStep';
 import { ExtrasStep } from '../checkout/ExtrasStep';
 import { GuestForm } from '../checkout/GuestForm';
@@ -185,7 +185,8 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
   const baseKey = base ? holdKey(base) : '';
   useEffect(() => {
     if (restored || !target || !offer || queryText === null) return;
-    const draft = readDraft(target);
+    /* Its first day is past by the property's calendar, not the device's (JD1). */
+    const draft = readDraft(target, new Date(), offer.property.timezone);
     if (draft?.kind === 'checkout') {
       const here = `${window.location.pathname}${window.location.search}`;
       if (!baseKey && draft.href !== here) {
@@ -207,6 +208,15 @@ export function CheckoutView({ view }: { view: View }): ReactElement {
     }
     setRestored(true);
   }, [restored, target, offer, queryText, baseKey]);
+
+  /* Cleared from another tab, or by the resume block beside this page: this one stops
+     saving, so it never brings back what the guest dropped (L4e). */
+  useEffect(() => {
+    if (!target) return;
+    return onDraftCleared(target, () => {
+      finished.current = true;
+    });
+  }, [target]);
 
   /* Kept on the device as it changes, so a reload or a closed tab loses nothing. */
   const what = useMemo(
