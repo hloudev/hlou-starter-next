@@ -4,7 +4,12 @@
  */
 export {
   REVIEW_MESSAGE_TYPE,
+  REVIEW_POLL_MS,
+  REVIEW_PROTOCOL_VERSION,
   REVIEW_SCRIPT_ATTRIBUTE,
+  REVIEW_SILENCE_MS,
+  REVIEW_STALE_MS,
+  reviewVersion,
   readReviewCommand,
   readReviewReport,
   listenForReview,

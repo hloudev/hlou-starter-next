@@ -12,7 +12,7 @@
  *     parent → page   { type: 'hl:review', action: 'ping', full? }
  *                     { type: 'hl:review', action: 'mode', comment, cursor }
  *                     { type: 'hl:review', action: 'scrollTo', top }
- *     page → parent   { type: 'hl:review', action: 'ready', path? }
+ *     page → parent   { type: 'hl:review', action: 'ready', v?, path? }
  *                     { type: 'hl:review', action: 'frame', viewport, scroll, doc, blocks? }
  *                     { type: 'hl:review', action: 'hover', block }
  *                     { type: 'hl:review', action: 'pick', x, y, block }
@@ -29,7 +29,10 @@
  * page that mutates on every scroll frame does not send its blocks sixty
  * times a second. `ready` carries the page's `path` (its `location.pathname`,
  * added in refactor series 2; a page built before says none): the parent
- * learns of a link followed inside the frame. In comment mode the page keeps presses and clicks from its own
+ * learns of a link followed inside the frame. `ready` also carries the
+ * protocol's version, `v` (`REVIEW_PROTOCOL_VERSION`; a page that says none
+ * speaks 1). The wire is frozen: built sites and shipped apps speak it, so a
+ * change is an optional field or a new action, never anything else. In comment mode the page keeps presses and clicks from its own
  * handlers (no link followed, no button pressed) and reports them as `pick`;
  * the wheel and touch scrolling stay the visitor's.
  *
@@ -44,6 +47,25 @@
 /* -------------------------------------------------------------------------- */
 
 export const REVIEW_MESSAGE_TYPE = 'hl:review';
+/**
+ * The protocol's version, which `ready` carries as `v` since refactor series
+ * 2. Absent means 1: every page built before says none.
+ */
+export const REVIEW_PROTOCOL_VERSION = 1;
+
+/**
+ * The timings both drivers keep, the web's Preview and the mobile app's relay
+ * (they are not the page's: it only answers).
+ *
+ * - `REVIEW_POLL_MS`: how often the page is pinged.
+ * - `REVIEW_STALE_MS`: a ping left unanswered this long, the page is gone.
+ * - `REVIEW_SILENCE_MS`: how long a framed build has to answer before it is
+ *   known silent (built before the review script, or a fully custom page):
+ *   from its frame's load, else from the start.
+ */
+export const REVIEW_POLL_MS = 800;
+export const REVIEW_STALE_MS = 3000;
+export const REVIEW_SILENCE_MS = { afterLoad: 4000, atStart: 10000 } as const;
 /** On the inline `<script>` that carries the bridge (`reviewBridgeScript`). */
 export const REVIEW_SCRIPT_ATTRIBUTE = 'data-hl-review';
 
@@ -97,6 +119,8 @@ export type ReviewReport =
   | {
       type: typeof REVIEW_MESSAGE_TYPE;
       action: 'ready';
+      /** The protocol the page speaks. Absent from a page built before it was sent: 1. */
+      v?: number;
       /** The page's `location.pathname`. Absent from a page built before it was sent. */
       path?: string;
     }
@@ -174,10 +198,15 @@ export function readReviewCommand(data: unknown): ReviewCommand | null {
 export function readReviewReport(data: unknown): ReviewReport | null {
   if (!isRecord(data) || data.type !== REVIEW_MESSAGE_TYPE) return null;
   switch (data.action) {
-    case 'ready':
-      return typeof data.path === 'string' && data.path.length <= 2048
-        ? { type: REVIEW_MESSAGE_TYPE, action: 'ready', path: data.path }
-        : { type: REVIEW_MESSAGE_TYPE, action: 'ready' };
+    case 'ready': {
+      const ready: Extract<ReviewReport, { action: 'ready' }> = {
+        type: REVIEW_MESSAGE_TYPE,
+        action: 'ready',
+      };
+      if (Number.isInteger(data.v) && (data.v as number) >= 1) ready.v = data.v as number;
+      if (typeof data.path === 'string' && data.path.length <= 2048) ready.path = data.path;
+      return ready;
+    }
     case 'frame': {
       const viewport = readSize(data.viewport);
       const scroll = readPoint(data.scroll);
@@ -227,6 +256,11 @@ export function readReviewReport(data: unknown): ReviewReport | null {
   }
 }
 
+/** The protocol a page speaks, from its `ready`: 1 when it says none. */
+export function reviewVersion(ready: Extract<ReviewReport, { action: 'ready' }>): number {
+  return ready.v ?? 1;
+}
+
 /* -------------------------------------------------------------------------- */
 /*                                  LISTENER                                  */
 /* -------------------------------------------------------------------------- */
@@ -243,6 +277,8 @@ export function readReviewReport(data: unknown): ReviewReport | null {
 export function listenForReview(win: Window, allowed: readonly string[] = []): () => void {
   if (win.parent === win) return () => {};
   const TYPE = 'hl:review';
+  /* `REVIEW_PROTOCOL_VERSION`, restated: this body stands alone (a test holds the two together). */
+  const VERSION = 1;
   const BLOCK = 'data-hl-block';
   const CURSOR = 'data-hl-review-cursor';
   /* The events a comment click would otherwise hand to the site. */
@@ -508,7 +544,11 @@ export function listenForReview(win: Window, allowed: readonly string[] = []): (
     target = { win: event.source as Window, origin: event.origin };
     if (action === 'ping') {
       const path = win.location.pathname;
-      post(typeof path === 'string' ? { action: 'ready', path } : { action: 'ready' });
+      post(
+        typeof path === 'string'
+          ? { action: 'ready', v: VERSION, path }
+          : { action: 'ready', v: VERSION }
+      );
       if (!first && data.full !== true) return;
       wantsBlocks = true;
       sendFrame();
