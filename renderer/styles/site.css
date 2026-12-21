@@ -1637,7 +1637,7 @@
     justify-content: flex-start;
   }
 
-  /* The preview ribbon: Hlou's sandbox stripe (JD 13L), sticky over the page. */
+  /* The test booking ribbon: Hlou's violet sandbox stripe (JD 13L), sticky over the page. */
   .hl-jr-ribbon {
     position: sticky;
     inset-block-start: 0;
@@ -1663,8 +1663,8 @@
     margin: 0 0 16px;
   }
 
-  /* A preview build's notice: the same sandbox stripe, over the
-     top of every page and outside the site's scope, so it takes none of the
+  /* A preview build's notice: a sand stripe, never the sandbox's violet (the
+     build on screen, not the data it writes), over the top of every page and outside the site's scope, so it takes none of the
      site's tokens. In the flow: a sticky or overlay header sits below it. */
   .hl-preview-notice {
     display: flex;
@@ -1673,7 +1673,7 @@
     gap: 12px;
     padding-block: 8px;
     padding-inline: 20px 12px;
-    background: repeating-linear-gradient(-45deg, #b6b1f8 0 10px, #c9c5fa 10px 20px);
+    background: repeating-linear-gradient(-45deg, #fae6bb 0 10px, #fdf2dd 10px 20px);
     color: #100f0d;
     font-family: system-ui, sans-serif;
     font-size: 13px;

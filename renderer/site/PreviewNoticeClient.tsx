@@ -50,8 +50,8 @@ function dismissedIn(buildId: string): boolean {
 /* -------------------------------------------------------------------------- */
 
 /**
- * The preview build's notice: Hlou's sandbox stripe over the top
- * of the page, and a × that hides it on every page of this build until the tab
+ * The preview build's notice: a pale yellow (sand) stripe over the top of the page
+ * (violet is the sandbox's, the data), and a × that hides it on every page of this build until the tab
  * closes. Without script it stays, as the Journeys ribbon does; the e-mails and
  * the blocks' own ribbons keep saying it whatever the visitor dismissed here.
  */

@@ -210,8 +210,7 @@ const FR: JourneysMessages = {
     closedBody:
       'Nous ne prenons pas de nouvelles réservations en ligne. Écrivez-nous pour vos dates.',
     write: 'Écrire sur WhatsApp',
-    ribbon:
-      'Test · version de prévisualisation : rien n’est débité, les e-mails partent à l’équipe',
+    ribbon: 'Réservation de test : rien n’est débité, les e-mails partent à l’équipe',
     testCard: 'Payez avec une carte de test de la Monétique.',
   },
   nights: { one: '{n} nuit', other: '{n} nuits' },
@@ -382,7 +381,7 @@ const EN: JourneysMessages = {
     closedTitle: 'Bookings closed for now',
     closedBody: 'We aren’t taking new online bookings. Write to us about your dates.',
     write: 'Message on WhatsApp',
-    ribbon: 'Test · preview build: nothing is charged, emails go to the team',
+    ribbon: 'Test booking: nothing is charged, emails go to the team',
     testCard: 'Pay with a Monétique test card.',
   },
   nights: { one: '{n} night', other: '{n} nights' },
@@ -551,7 +550,7 @@ const AR: JourneysMessages = {
     closedTitle: 'الحجوزات مغلقة حاليًا',
     closedBody: 'لا نستقبل حجوزات جديدة عبر الإنترنت. راسلنا بشأن تواريخك.',
     write: 'راسلنا على واتساب',
-    ribbon: 'اختبار · نسخة معاينة: لا يُخصم شيء، والرسائل تذهب إلى الفريق',
+    ribbon: 'حجز تجريبي: لا يُخصم شيء، والرسائل تذهب إلى الفريق',
     testCard: 'ادفع ببطاقة اختبار من النقدية.',
   },
   nights: {

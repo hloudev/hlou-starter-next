@@ -360,9 +360,9 @@ function copyLocale(locale: string): 'fr' | 'en' | 'ar' {
 }
 
 /**
- * The notice a preview build draws at the top of every page: it
- * is not the live site, and what a visitor sends from it is test data. A
- * Journeys site adds the booking line its ribbon already says.
+ * The notice a preview build draws at the top of every page: it says which
+ * build is on screen, a preview and not the live site, then where what a
+ * visitor sends goes, the sandbox. A Journeys site adds the booking line.
  */
 export type PreviewNoticeMessages = {
   title: string;
@@ -373,21 +373,21 @@ export type PreviewNoticeMessages = {
 
 const PREVIEW_NOTICE: Record<'fr' | 'en' | 'ar', PreviewNoticeMessages> = {
   fr: {
-    title: 'Bac à sable',
-    body: 'Cette version de test n’est pas le site en ligne\u00a0: les formulaires et réservations envoyés d’ici sont des données de test.',
-    journeys: 'Rien n’est débité, les e-mails partent à l’équipe.',
+    title: 'Aperçu',
+    body: 'Vous regardez un aperçu, pas le site en ligne. Ce que vous envoyez d’ici va dans le bac à sable.',
+    journeys: 'Pour les réservations, rien n’est débité et les e-mails partent à l’équipe.',
     dismiss: 'Masquer ce bandeau',
   },
   en: {
-    title: 'Sandbox',
-    body: 'This test version is not the live site: forms and bookings sent from here are test data.',
-    journeys: 'Nothing is charged, emails go to the team.',
+    title: 'Preview',
+    body: 'You are viewing a preview, not the live site. Anything you send from here goes to the sandbox.',
+    journeys: 'For bookings, nothing is charged and emails go to the team.',
     dismiss: 'Hide this notice',
   },
   ar: {
-    title: 'بيئة التجربة',
-    body: 'هذه نسخة تجريبية وليست الموقع المنشور: النماذج والحجوزات المرسلة من هنا بيانات تجريبية.',
-    journeys: 'لا يُخصم شيء، والرسائل تذهب إلى الفريق.',
+    title: 'معاينة',
+    body: 'أنت تشاهد معاينة وليس الموقع المباشر. كل ما ترسله من هنا يذهب إلى بيئة التجربة.',
+    journeys: 'بالنسبة إلى الحجوزات، لا يُخصم شيء وتذهب الرسائل إلى الفريق.',
     dismiss: 'إخفاء هذا الشريط',
   },
 };
